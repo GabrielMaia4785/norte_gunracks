@@ -10,8 +10,10 @@ Made by the **Norte Roleplay** team and shared with the community.
 | `nr_gunrack_wall_a` | `nr_gunrack_wall_b` | `nr_gunrack_floor` |
 | ![Gun locker (mesh)](docs/img/nr_gunlocker_mesh.png) | ![Gun locker (steel)](docs/img/nr_gunlocker_steel.png) | ![Gun safe](docs/img/nr_gunsafe.png) |
 | `nr_gunlocker_mesh` | `nr_gunlocker_steel` | `nr_gunsafe` |
-| ![Large gun safe](docs/img/nr_gunsafe_xl.png) | | |
-| `nr_gunsafe_xl` | | |
+| ![Large gun safe](docs/img/nr_gunsafe_xl.png) | ![GTA gun rack](docs/img/prop_cs_gunrack.webp) | |
+| `nr_gunsafe_xl` | `prop_cs_gunrack` (GTA default) | |
+
+Besides the 7 custom props, GTA's own **`prop_cs_gunrack`** comes configured out of the box: 10 slots measured for every whip_gunny weapon, so any of these racks in a map, an MLO or placed with `/gunrack` works with no extra setup. Turn it off with `Config.UseGtaRack = false`.
 
 ## Features
 
@@ -22,7 +24,7 @@ Made by the **Norte Roleplay** team and shared with the community.
 - **Safes with a code:** the first player to open a safe chooses its code (4 to 8 digits). The code is typed **on the model's own keypad**: the camera zooms in and you click the keys. Safes close by themselves 2 minutes after the last change. 5 wrong codes lock the player out for 60 s. The code is stored on the server as a hash.
 - **Real slot rules:** every slot was measured against the geometry of every whip_gunny weapon. A wide weapon takes the room of its neighbours, and each slot only takes the weapons that fit it (long guns, SMGs, pistols).
 - **Secure:** everything goes through the server (`SecureCallback` with validated parameters, distance, session, one change at a time per rack). The weapon moves in a single `StoreMove`, keeping its serial number, rounds and attachments.
-- **GTA's own rack** (`prop_cs_gunrack`) works too, with 10 slots.
+- **GTA's default rack** (`prop_cs_gunrack`) is configured too, with 10 slots: any one in a map, an MLO or placed with `/gunrack` works right away.
 - **Place racks** with `/gunrack` (staff): preview, rotate, raise/lower, and they are saved on the server.
 
 ## The props
