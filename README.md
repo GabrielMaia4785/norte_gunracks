@@ -1,123 +1,98 @@
 # norte_gunracks
 
-Armários, racks e cofres de armas para servidores FiveM com **[WHIP](https://github.com/WHIPFX)** e **[whip_gunny](https://github.com/WHIPFX/whip_gunny)**. As armas guardadas ficam **à vista no prop**, com os acessórios, o carregador e a pintura com que foram guardadas.
+Gun racks, lockers and safes for FiveM servers running **[WHIP](https://github.com/WHIPFX)** and **[whip_gunny](https://github.com/WHIPFX/whip_gunny)**. Stored weapons stay **on display on the prop**, with the attachments, magazine and tint they were stored with.
 
-Feito pela equipa do **Norte Roleplay** e partilhado com a comunidade.
-
-*[English below](#english)*
+Made by the **Norte Roleplay** team and shared with the community.
 
 | | | |
 |:-:|:-:|:-:|
-| ![Rack de parede (ganchos)](docs/img/nr_gunrack_wall_a.png) | ![Rack de parede (painel)](docs/img/nr_gunrack_wall_b.png) | ![Rack de chão](docs/img/nr_gunrack_floor.png) |
+| ![Wall rack (hooks)](docs/img/nr_gunrack_wall_a.png) | ![Wall rack (panel)](docs/img/nr_gunrack_wall_b.png) | ![Floor gun rack](docs/img/nr_gunrack_floor.png) |
 | `nr_gunrack_wall_a` | `nr_gunrack_wall_b` | `nr_gunrack_floor` |
-| ![Armário de rede](docs/img/nr_gunlocker_mesh.png) | ![Armário de aço](docs/img/nr_gunlocker_steel.png) | ![Cofre](docs/img/nr_gunsafe.png) |
+| ![Gun locker (mesh)](docs/img/nr_gunlocker_mesh.png) | ![Gun locker (steel)](docs/img/nr_gunlocker_steel.png) | ![Gun safe](docs/img/nr_gunsafe.png) |
 | `nr_gunlocker_mesh` | `nr_gunlocker_steel` | `nr_gunsafe` |
-| ![Cofre grande](docs/img/nr_gunsafe_xl.png) | | |
+| ![Large gun safe](docs/img/nr_gunsafe_xl.png) | | |
 | `nr_gunsafe_xl` | | |
 
-## O que faz
+## Features
 
-- **Guardar arma:** com a arma na mão, o prompt do armário mostra "Guardar arma". Uma cópia transparente da arma mostra o lugar, as setas ← → escolhem outro, **E** guarda e **Backspace** cancela.
-- **Tirar arma:** de mãos livres, "Tirar arma". A arma escolhida sobe um pouco, as setas escolhem outra e **E** tira-a para os bolsos.
-- **À vista:** quem estiver perto vê as armas guardadas no armário, com acessórios, carregador e pintura.
-- **Portas:** os armários abrem e fecham as portas (animadas, iguais para todos). Só se guarda e tira com as portas abertas.
-- **Cofres com código:** o primeiro a abrir escolhe o código (4 a 8 algarismos). O código escreve-se **no teclado do próprio modelo**: a câmara aproxima-se e clica-se nas teclas. Fecham sozinhos 2 minutos depois da última mudança. 5 códigos errados bloqueiam o jogador 60 s. O código fica guardado no servidor, em hash.
-- **Regras de lugar reais:** cada lugar foi medido com a geometria de cada arma do whip_gunny. Uma arma larga ocupa o espaço das vizinhas, e cada lugar só aceita as armas que lá cabem (armas longas, SMG, pistolas).
-- **Seguro:** tudo passa pelo servidor (`SecureCallback` com parâmetros validados, distância, sessão, uma mudança de cada vez por armário). A arma muda de sítio num só `StoreMove`, com número de série, balas e acessórios.
-- **O armário do GTA** (`prop_cs_gunrack`) também funciona, com 10 lugares.
-- **Colocar armários** com `/gunrack` (staff): pré-visualização, rodar e subir/descer, e ficam guardados no servidor.
+- **Store weapon:** with a weapon in hand, the rack's prompt shows "Store weapon". A ghost copy of the weapon shows the slot, **← →** pick another, **E** stores it and **Backspace** cancels.
+- **Take weapon:** with free hands, "Take weapon". The chosen weapon lifts a little, the arrows pick another and **E** puts it in your pockets.
+- **On display:** everyone nearby sees the stored weapons on the rack, with attachments, magazine and tint.
+- **Doors:** lockers open and close their doors (animated, synced for everyone). Weapons can only be stored and taken while the doors are open.
+- **Safes with a code:** the first player to open a safe chooses its code (4 to 8 digits). The code is typed **on the model's own keypad**: the camera zooms in and you click the keys. Safes close by themselves 2 minutes after the last change. 5 wrong codes lock the player out for 60 s. The code is stored on the server as a hash.
+- **Real slot rules:** every slot was measured against the geometry of every whip_gunny weapon. A wide weapon takes the room of its neighbours, and each slot only takes the weapons that fit it (long guns, SMGs, pistols).
+- **Secure:** everything goes through the server (`SecureCallback` with validated parameters, distance, session, one change at a time per rack). The weapon moves in a single `StoreMove`, keeping its serial number, rounds and attachments.
+- **GTA's own rack** (`prop_cs_gunrack`) works too, with 10 slots.
+- **Place racks** with `/gunrack` (staff): preview, rotate, raise/lower, and they are saved on the server.
 
-## Os props
+## The props
 
-| Modelo | O que é | Lugares |
+| Model | What it is | Slots |
 |---|---|---|
-| `nr_gunrack_wall_a` | Rack de parede com ganchos, armas deitadas em 2 colunas | 10 |
-| `nr_gunrack_wall_b` | Rack de parede em painel, armas de pé | 6 |
-| `nr_gunrack_floor` | Rack de chão, armas de pé e 4 pistolas na torre | 10 + 4 |
-| `nr_gunlocker_mesh` | Armário com portas de rede, 2 SMG e 1 arma longa em cima | 10 + 3 |
-| `nr_gunlocker_steel` | Armário de aço, 4 pistolas na prateleira e 4 SMG nas portas | 6 + 8 |
-| `nr_gunsafe` | Cofre com código, 2 pistolas nos coldres da porta | 5 + 2 |
-| `nr_gunsafe_xl` | Cofre grande com código e 2 portas | 10 + 8 |
-| `prop_cs_gunrack` | O armário do GTA (pode desligar-se em `Config.UseGtaRack`) | 10 |
+| `nr_gunrack_wall_a` | Wall rack with hooks, weapons lying in 2 columns | 10 |
+| `nr_gunrack_wall_b` | Panel wall rack, weapons standing | 6 |
+| `nr_gunrack_floor` | Floor rack, weapons standing and 4 pistols on the tower | 10 + 4 |
+| `nr_gunlocker_mesh` | Locker with mesh doors, 2 SMGs and 1 long gun on top | 10 + 3 |
+| `nr_gunlocker_steel` | Steel locker, 4 pistols on the shelf and 4 SMGs on the doors | 6 + 8 |
+| `nr_gunsafe` | Safe with a code, 2 pistols in the door holsters | 5 + 2 |
+| `nr_gunsafe_xl` | Large safe with a code and 2 doors | 10 + 8 |
+| `prop_cs_gunrack` | GTA's gun rack (can be turned off with `Config.UseGtaRack`) | 10 |
 
-Os modelos e as texturas são originais, feitos de raiz em Blender com o Sollumz.
+The models and textures are original, made from scratch in Blender with Sollumz.
 
-## Requisitos
+## Requirements
 
-- [whip_core](https://github.com/WHIPFX/whip_core) 1.0 ou mais recente
+- [whip_core](https://github.com/WHIPFX/whip_core) 1.0 or newer
 - [whip_gunny](https://github.com/WHIPFX/whip_gunny)
 
-## Instalação
+## Installation
 
-1. Põe a pasta `norte_gunracks` em `resources/` (por exemplo em `resources/[norte]/norte_gunracks`).
-2. No `server.cfg`, depois do WHIP e do whip_gunny:
+1. Put the `norte_gunracks` folder in `resources/` (for example `resources/[norte]/norte_gunracks`).
+2. In `server.cfg`, after WHIP and whip_gunny:
    ```cfg
    ensure norte_gunracks
    add_ace group.admin norte_gunracks.place allow
    ```
-3. Reinicia o servidor.
+3. Restart the server.
 
-> **Atenção ao restart:** reiniciar o `norte_gunracks` descarrega os modelos. Com armários à vista de jogadores, o jogo deles pode rebentar. Reinicia-o com os jogadores longe dos armários, ou com o servidor vazio.
+> **Careful when restarting:** restarting `norte_gunracks` unloads the models. Players who can see a rack at that moment may crash. Restart it with players away from the racks, or with the server empty.
 
-## Pôr armários no mundo
+## Putting racks in the world
 
-Qualquer prop destes modelos no mundo funciona como armário, venha de onde vier:
+Any prop of these models in the world works as a rack, wherever it comes from:
 
-- **`/gunrack`** (staff com `norte_gunracks.place`): abre a lista dos modelos. Também aceita o nome: `/gunrack nr_gunsafe`. O prop aparece transparente onde a câmara aponta. **Roda do rato** roda (com **Shift**, fino), **PageUp/PageDown** sobem e descem, **E** pousa e **Backspace** cancela. Os armários colocados ficam guardados no servidor e aparecem a todos.
-- **`/gunrack remover`**: tira o armário colocado mais perto (até 3 m). Só tira armários **vazios**, para nenhuma arma se perder.
-- **Mapas (`.ymap`) e outros recursos:** basta pôr lá o prop. O armário fica identificado pelo modelo e pela posição.
+- **`/gunrack`** (staff with `norte_gunracks.place`): opens the list of models. It also takes a model name: `/gunrack nr_gunsafe`. The prop shows as a ghost where the camera points. The **mouse wheel** rotates it (with **Shift**, fine), **PageUp/PageDown** raise and lower it, **E** places it and **Backspace** cancels. Placed racks are saved on the server and shown to everyone.
+- **`/gunrack remove`**: removes the nearest placed rack (within 3 m). Only **empty** racks can be removed, so no weapon is lost.
+- **Maps (`.ymap`) and other resources:** just put the prop there. The rack is identified by its model and position.
 
-## Configuração
+## Configuration
 
-Tudo em [`config.lua`](config.lua): a distância para usar o armário, as portas e o fecho automático, o código dos cofres (algarismos, tentativas, bloqueio), o comando de colocar e a sua permissão, e o ponto de interação de cada modelo.
+Everything is in [`config.lua`](config.lua): how close players must be to use a rack, doors and auto-close, safe codes (digits, tries, lockout), the place command and its permission, and each model's interaction point.
 
-## Como funciona
+## How it works
 
-- Cada armário é identificado pelo **modelo e pela posição** do prop, arredondada ao decímetro. As armas ficam num **contentor do whip_core** trancado e sem prop (`norte_gunracks:<modelo>:<posição>`), visível no gestor de contentores do `/whip`.
-- Os lugares de cada arma em cada prop estão em [`data/props.lua`](data/props.lua), gerado a partir da geometria dos modelos do whip_gunny. Os do `prop_cs_gunrack` estão em [`data/prop_cs_gunrack.lua`](data/prop_cs_gunrack.lua).
-- As armas desenhadas são objetos locais de cada jogo. Para mostrar os acessórios usam `CreateWeaponObject`, e são reaproveitadas em vez de apagadas (apagar estes objetos pode rebentar o GTA V Enhanced, [citizenfx/rfc #495](https://github.com/citizenfx/rfc/issues/495)).
-- Dentro de interiores (MLO), as armas e as portas são postas na sala do armário, para não desaparecerem conforme o ângulo.
+- Each rack is identified by the prop's **model and position**, rounded to 10 cm. Weapons are kept in a locked, prop-less **whip_core container** (`norte_gunracks:<model>:<position>`), visible in the `/whip` container manager.
+- The slot of each weapon on each prop is in [`data/props.lua`](data/props.lua), generated from the geometry of the whip_gunny weapon models. The `prop_cs_gunrack` slots are in [`data/prop_cs_gunrack.lua`](data/prop_cs_gunrack.lua).
+- The drawn weapons are local objects on each client. To show attachments they use `CreateWeaponObject`, and they are reused instead of deleted (deleting these objects can crash GTA V Enhanced, [citizenfx/rfc #495](https://github.com/citizenfx/rfc/issues/495)).
+- Inside interiors (MLOs), weapons and doors are put in the rack's room so they do not vanish depending on the camera angle.
 
-## Para outros recursos
+## For other resources
 
-Exports do cliente:
+Client exports:
 
-| Export | O que dá |
+| Export | Returns |
 |---|---|
-| `GetRackFit(model, weapon, slot)` | O encaixe de uma arma num lugar: `{ offset, rot, on }`, ou nil |
-| `CanUseRackSlot(model, weapon, slot, occupied)` | `true` ou `false, porquê` |
-| `GetRackSlotCount(model)` | Quantos lugares tem o modelo |
-| `GetRackWeaponProp(weapon)` | O modelo (prop) da arma |
-| `SameRoom(obj, parent)` | Põe um objeto na sala do interior de outro |
-| `IgnoreEntity(entity, on)` | Este recurso deixa de tratar esse prop (para um armário com regras próprias, ex. um cacifo de polícia) |
+| `GetRackFit(model, weapon, slot)` | How a weapon sits in a slot: `{ offset, rot, on }`, or nil |
+| `CanUseRackSlot(model, weapon, slot, occupied)` | `true`, or `false, why` |
+| `GetRackSlotCount(model)` | How many slots the model has |
+| `GetRackWeaponProp(weapon)` | The weapon's model (prop) |
+| `SameRoom(obj, parent)` | Puts an object in another's interior room |
+| `IgnoreEntity(entity, on)` | This resource stops handling that prop (for a rack with its own rules, e.g. a police locker) |
 
-Exports partilhados: `FitsInRack(model, { 'gunny_x', ... })`, se as armas cabem todas juntas.
+Shared export: `FitsInRack(model, { 'gunny_x', ... })`, whether all those weapons fit together.
 
-Um recurso que use os mesmos modelos com regras próprias pode pôr as posições em `GlobalState.norte_gunracks_ignore = { { x, y, z }, ... }`: os props a menos de 1,5 m delas são ignorados.
+A resource that uses the same models with its own rules can put their positions in `GlobalState.norte_gunracks_ignore = { { x, y, z }, ... }`: props within 1.5 m of them are ignored.
 
-## Licença
+## License
 
-[MIT](LICENSE). Usa, muda e partilha à vontade. Um crédito ao Norte Roleplay é bem-vindo.
-
----
-
-## English
-
-Weapon racks, lockers and safes for FiveM servers running **[WHIP](https://github.com/WHIPFX)** and **[whip_gunny](https://github.com/WHIPFX/whip_gunny)**. Stored weapons are **displayed on the prop** with their attachments, magazine and tint. The in-game text is in Portuguese (Portugal); it lives in the Lua files and is easy to translate.
-
-**Features:** store the weapon in your hand in a chosen slot (a ghost shows where, ← → to choose, E to confirm) and take it back with free hands. Lockers with animated doors, synced for everyone. Safes with a code typed **on the model's own keypad** (the camera zooms in and you click the keys), auto-close and lockout after wrong codes. Slot rules measured from each whip_gunny weapon's real geometry. Everything server-validated, one `StoreMove` per action, so serial numbers, ammo and attachments stay with the weapon. Also supports GTA's `prop_cs_gunrack`.
-
-**Props:** 7 original models made in Blender with Sollumz (see the table above): two wall racks, a floor rack, two lockers, a safe and a large safe.
-
-**Install:** drop the folder in `resources/`, then in `server.cfg` after WHIP and whip_gunny:
-
-```cfg
-ensure norte_gunracks
-add_ace group.admin norte_gunracks.place allow
-```
-
-**Placing racks:** `/gunrack` (or `/gunrack <model>`) places one with a preview (mouse wheel rotates, Shift for fine, PageUp/PageDown height, E place, Backspace cancel). They are saved on the server. `/gunrack remover` removes the nearest placed rack if it is empty. Any prop of these models in a `.ymap` or from another resource also works.
-
-**Restarting** the resource unloads the models: do it with players away from the racks.
-
-**License:** MIT.
+[MIT](LICENSE). Use it, change it and share it freely. Credit to Norte Roleplay is welcome.

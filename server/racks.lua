@@ -1,25 +1,25 @@
--- norte_gunracks — servidor
+-- norte_gunracks — server
 --
--- Guardar: a arma sai do bolso do jogador para o lugar escolhido do contentor do armário, num só StoreMove (o número
--- de série, as balas e os acessórios vão com ela). Tirar: o caminho inverso, para onde couber nos bolsos.
--- O servidor confirma o modelo, a distância ao armário, a arma, o lugar e as regras de shared/racks.lua antes de mexer
--- em nada, e um armário só faz uma mudança de cada vez.
+-- Store: the weapon moves from the player's pockets to the chosen slot of the rack's container in a single StoreMove
+-- (serial number, rounds and attachments go with it). Take: the reverse, to wherever it fits in the pockets.
+-- The server checks the model, the distance to the rack, the weapon, the slot and the rules in shared/racks.lua
+-- before touching anything, and a rack runs only one change at a time.
 --
--- Os armários com portas (doors em data/props.lua) só deixam guardar e tirar com as portas abertas. O servidor guarda
--- se cada um está aberto e avisa todos os jogos. Nos cofres (code = true) as portas só abrem com o código, que fica
--- num KVP do recurso, em hash: quem o abre pela primeira vez escolhe o código, e com a porta aberta pode mudá-lo. Os
--- de autoClose fecham sozinhos Config.Doors.AutoCloseSeconds depois da última mudança.
+-- Racks with doors (doors in data/props.lua) only allow storing and taking while open. The server keeps whether
+-- each one is open and tells every client. Safes (code = true) only open with their code, kept in a resource KVP as
+-- a hash: the first player to open one chooses the code, and can change it while the door is open. Racks with
+-- autoClose close by themselves Config.Doors.AutoCloseSeconds after the last change.
 --
--- Os mapas não existem no servidor: o armário é o modelo e a posição que o jogo do jogador diz, e só conta com ele
--- ao pé dela. Um modelo mentido dá outra chave, e com ela outro contentor, vazio.
+-- The server has no map: a rack is the model and position the player's client reports, and it only counts with the
+-- player standing next to it. A faked model gives another key, and with it another, empty container.
 
 local LIMIT = 20000.0
 local Doors = Config.Doors
 local Code = Config.Code
 
-local racks = {}      -- [chave] = { cid = containerId|false, items = { [lugar] = { item } } }
-local busy = {}       -- [chave] = true enquanto uma mudança corre
-local doorState = {}  -- [chave] = { open = bool, auto = bool, closeAt = ms|nil }
+local racks = {}      -- [key] = { cid = containerId|false, items = { [slot] = { item } } }
+local busy = {}       -- [key] = true while a change runs
+local doorState = {}  -- [key] = { open = bool, auto = bool, closeAt = ms|nil }
 local tries = {}      -- [charId] = { n, untilAt }
 local allowedAll = GunRacks.AllAllowedItems()
 
@@ -29,7 +29,7 @@ local function nearRack(source, x, y, z)
     return #(GetEntityCoords(ped) - vector3(x, y, z)) <= Config.Reach + 1.0
 end
 
---- O que o contentor tem, como o armário o mostra: { [lugar] = { item, attachments?, magazine?, tint? } }.
+--- What the container holds, as the rack shows it: { [slot] = { item, attachments?, magazine?, tint? } }.
 local function readItems(cid)
     local contents = exports.whip_core:StoreRead({ kind = 'container', id = cid })
     local items = {}
@@ -45,7 +45,7 @@ local function readItems(cid)
     return items
 end
 
---- O armário em memória, lido do contentor na primeira vez.
+--- The rack in memory, read from its container the first time.
 local function loadRack(key)
     local rack = racks[key]
     if rack then return rack end
@@ -56,9 +56,9 @@ local function loadRack(key)
     return racks[key]
 end
 
---- O contentor do armário: criado na primeira arma guardada, trancado e sem prop (ninguém o abre com E).
---- CreateContainer com a chave, e não EnsureContainer: só o CreateContainer aceita prop = false, e sem isso o
---- whip_core punha uma caixa de cartão no sítio do armário. O busy do armário impede dois ao mesmo tempo.
+--- The rack's container: created with the first stored weapon, locked and without a prop (nobody opens it with E).
+--- CreateContainer with a key rather than EnsureContainer: only CreateContainer accepts prop = false, and without it
+--- whip_core would put a cardboard box where the rack is. The rack's busy flag prevents two at once.
 local function ensureContainer(model, key, x, y, z)
     local rack = loadRack(key)
     if rack.cid then return rack.cid end
@@ -79,13 +79,13 @@ local function ensureContainer(model, key, x, y, z)
     return rack.cid
 end
 
---- O armário mudou: todos os jogos que o têm por perto voltam a desenhar as armas.
+--- The rack changed: every client that has it nearby redraws its weapons.
 local function broadcast(key)
     TriggerClientEvent('norte_gunracks:update', -1, key, racks[key] and racks[key].items or {})
 end
 
 -- ===================================================================================================
--- Portas e código
+-- Doors and codes
 -- ===================================================================================================
 
 local function codeKvp(key) return 'safe:' .. key end
@@ -113,7 +113,7 @@ local function setOpen(key, open, auto)
     TriggerClientEvent('norte_gunracks:door', -1, key, open)
 end
 
---- Mexer no cofre adia o fecho automático.
+--- Using a safe postpones its auto-close.
 local function touch(key)
     local s = doorState[key]
     if s and s.open and s.auto then s.closeAt = GetGameTimer() + Doors.AutoCloseSeconds * 1000 end
@@ -149,12 +149,12 @@ local function wrongCode(charId)
 end
 
 -- ===================================================================================================
--- Para server/placement.lua: tirar um armário colocado
+-- For server/placement.lua: removing a placed rack
 -- ===================================================================================================
 
 GunRacks.Server = {}
 
---- As armas que o armário com esta chave tem (lidas do contentor agora).
+--- How many weapons the rack with this key holds (read from its container now).
 function GunRacks.Server.CountItems(key)
     local rack = loadRack(key)
     if not rack.cid then return 0 end
@@ -164,10 +164,10 @@ function GunRacks.Server.CountItems(key)
     return n
 end
 
---- Esquece um armário vazio: apaga o contentor e o código. false, porquê se ainda tem armas ou está ocupado.
+--- Forgets an empty rack: deletes its container and its code. false, why if it still holds weapons or is busy.
 function GunRacks.Server.Forget(key)
-    if busy[key] then return false, 'O armário está ocupado, tenta outra vez' end
-    if GunRacks.Server.CountItems(key) > 0 then return false, 'Esvazia o armário primeiro' end
+    if busy[key] then return false, 'The rack is busy, try again' end
+    if GunRacks.Server.CountItems(key) > 0 then return false, 'Empty the rack first' end
     local rack = racks[key]
     if rack and rack.cid then
         local ok, why = exports.whip_core:DeleteContainer(rack.cid)
@@ -180,7 +180,7 @@ function GunRacks.Server.Forget(key)
 end
 
 -- ===================================================================================================
--- Declarações
+-- Declarations
 -- ===================================================================================================
 
 local function params(...)
@@ -198,7 +198,7 @@ local MAX_SLOTS = 0
 for _, t in pairs(GunRacks.Types) do MAX_SLOTS = math.max(MAX_SLOTS, t.slotCount) end
 
 Whip.register(function()
-    -- O que um armário tem, para o desenhar. Pedido quando o prop aparece perto do jogador.
+    -- What a rack holds, to draw it. Asked when the prop shows up near the player.
     Whip.core:SecureCallback('norte_gunracks:get', {
         rateLimit = 100,
         burst = 20,
@@ -210,7 +210,7 @@ Whip.register(function()
                  hasCode = t.code and hasCode(key) or nil }
     end)
 
-    -- Guardar a arma de um bolso no lugar escolhido.
+    -- Store the weapon from a pocket slot in the chosen rack slot.
     Whip.core:SecureCallback('norte_gunracks:store', {
         rateLimit = 800,
         params = params(
@@ -218,18 +218,18 @@ Whip.register(function()
             { 'weapon', 'slot', { item = allowedAll } }
         ),
     }, function(source, player, model, x, y, z, slot, weapon)
-        if not nearRack(source, x, y, z) then return false, 'Chega-te ao armário' end
+        if not nearRack(source, x, y, z) then return false, 'Get closer to the rack' end
 
         local t = GunRacks.Type(model)
         local key = GunRacks.RackKey(model, x, y, z)
-        if t.doors and not isOpen(key) then return false, t.code and 'O cofre está fechado' or 'Abre as portas primeiro' end
-        if slot > t.slotCount then return false, 'Esse lugar não existe' end
-        if busy[key] then return false, 'O armário está ocupado, tenta outra vez' end
+        if t.doors and not isOpen(key) then return false, t.code and 'The safe is closed' or 'Open the doors first' end
+        if slot > t.slotCount then return false, 'That slot does not exist' end
+        if busy[key] then return false, 'The rack is busy, try again' end
         busy[key] = true
 
         local ok, result, reason = pcall(function()
             local cid, why = ensureContainer(model, key, x, y, z)
-            if not cid then return false, why or 'Não foi possível abrir o armário' end
+            if not cid then return false, why or 'Could not open the rack' end
             if not exports.whip_core:IsSessionCurrent(source, player.session) then return false end
 
             local rack = racks[key]
@@ -238,8 +238,8 @@ Whip.register(function()
             if not can then return false, cannot end
 
             local moved, err = exports.whip_core:StoreMove(weapon.addr, { kind = 'container', id = cid, slot = slot },
-                { reason = 'norte_gunracks: guardada no armário' })
-            if not moved then return false, err or 'Não foi possível guardar a arma' end
+                { reason = 'norte_gunracks: stored in rack' })
+            if not moved then return false, err or 'Could not store the weapon' end
 
             rack.items = readItems(cid)
             broadcast(key)
@@ -250,37 +250,37 @@ Whip.register(function()
         if t.doors then touch(key) end
         if not ok then
             print('[norte_gunracks] ' .. tostring(result))
-            return false, 'Erro ao guardar a arma'
+            return false, 'Error while storing the weapon'
         end
         return result, reason
     end)
 
-    -- Tirar a arma de um lugar para os bolsos.
+    -- Take the weapon in a slot to the pockets.
     Whip.core:SecureCallback('norte_gunracks:take', {
         rateLimit = 800,
         params = params({ 'slot', 'id', 1, MAX_SLOTS }),
     }, function(source, player, model, x, y, z, slot)
-        if not nearRack(source, x, y, z) then return false, 'Chega-te ao armário' end
+        if not nearRack(source, x, y, z) then return false, 'Get closer to the rack' end
 
         local t = GunRacks.Type(model)
         local key = GunRacks.RackKey(model, x, y, z)
-        if t.doors and not isOpen(key) then return false, t.code and 'O cofre está fechado' or 'Abre as portas primeiro' end
-        if busy[key] then return false, 'O armário está ocupado, tenta outra vez' end
+        if t.doors and not isOpen(key) then return false, t.code and 'The safe is closed' or 'Open the doors first' end
+        if busy[key] then return false, 'The rack is busy, try again' end
         busy[key] = true
 
         local ok, result, reason = pcall(function()
             local rack = loadRack(key)
-            if not rack.cid then return false, 'Esse lugar está vazio' end
+            if not rack.cid then return false, 'That slot is empty' end
             rack.items = readItems(rack.cid)
             if not rack.items[slot] then
                 broadcast(key)
-                return false, 'Esse lugar está vazio'
+                return false, 'That slot is empty'
             end
             if not exports.whip_core:IsSessionCurrent(source, player.session) then return false end
 
             local moved, err = exports.whip_core:StoreMove({ kind = 'container', id = rack.cid, slot = slot },
-                { kind = 'player', id = source, sub = 'player' }, { reason = 'norte_gunracks: tirada do armário' })
-            if not moved then return false, err or 'Não tens espaço nos bolsos' end
+                { kind = 'player', id = source, sub = 'player' }, { reason = 'norte_gunracks: taken from rack' })
+            if not moved then return false, err or 'No room in your pockets' end
 
             rack.items = readItems(rack.cid)
             broadcast(key)
@@ -291,12 +291,12 @@ Whip.register(function()
         if t.doors then touch(key) end
         if not ok then
             print('[norte_gunracks] ' .. tostring(result))
-            return false, 'Erro ao tirar a arma'
+            return false, 'Error while taking the weapon'
         end
         return result, reason
     end)
 
-    -- As portas: abrir (com o código no cofre), fechar, definir o código (o primeiro) e mudá-lo (com a porta aberta).
+    -- Doors: open (with the code on safes), close, set the code (the first one) and change it (with the door open).
     local doorModels = {}
     for model, t in pairs(GunRacks.Types) do
         if t.doors then doorModels[#doorModels + 1] = model end
@@ -315,8 +315,8 @@ Whip.register(function()
             { 'code', 'string', 16, '' },
         },
     }, function(source, player, action, model, x, y, z, code)
-        if not nearRack(source, x, y, z) then return false, 'Chega-te ao armário' end
-        if not player or not player.charId then return false, 'A personagem não está carregada' end
+        if not nearRack(source, x, y, z) then return false, 'Get closer to the rack' end
+        if not player or not player.charId then return false, 'Your character is not loaded' end
         local t = GunRacks.Type(model)
         local key = GunRacks.RackKey(model, x, y, z)
 
@@ -326,15 +326,15 @@ Whip.register(function()
         end
 
         if not t.code then
-            if action ~= 'open' then return false, 'Este armário não tem código' end
+            if action ~= 'open' then return false, 'This rack has no code' end
             if not isOpen(key) then setOpen(key, true, t.autoClose) end
             return true
         end
 
         if action == 'setcode' then
-            if hasCode(key) and not isOpen(key) then return false, 'Abre o cofre para mudar o código' end
+            if hasCode(key) and not isOpen(key) then return false, 'Open the safe to change its code' end
             if not validCode(code) then
-                return false, ('O código tem de ter %d a %d algarismos'):format(Code.Min, Code.Max)
+                return false, ('The code must have %d to %d digits'):format(Code.Min, Code.Max)
             end
             SetResourceKvp(codeKvp(key), codeHash(key, code))
             if not isOpen(key) then setOpen(key, true, t.autoClose) else touch(key) end
@@ -344,10 +344,10 @@ Whip.register(function()
         -- open
         if isOpen(key) then return true end
         if not hasCode(key) then return false, 'nocode' end
-        if lockedOut(player.charId) then return false, 'Erraste o código demasiadas vezes, espera um pouco' end
+        if lockedOut(player.charId) then return false, 'Too many wrong codes, wait a moment' end
         if not validCode(code) or GetResourceKvpString(codeKvp(key)) ~= codeHash(key, code) then
             wrongCode(player.charId)
-            return false, 'Código errado'
+            return false, 'Wrong code'
         end
         tries[player.charId] = nil
         setOpen(key, true, t.autoClose)

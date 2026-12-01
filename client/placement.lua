@@ -1,20 +1,20 @@
--- norte_gunracks — armários colocados pelo staff (cliente)
+-- norte_gunracks — racks placed by staff (client)
 --
--- Cria os props da lista do servidor (GlobalState.norte_gunracks_placed) que estão a menos de
--- Config.Placement.SpawnDistance e apaga os que ficam longe. São objetos locais, parados, na mesma posição em todos
--- os jogos: a chave de cada armário (modelo + posição) é a mesma para todos.
+-- Creates the props from the server's list (GlobalState.norte_gunracks_placed) that are within
+-- Config.Placement.SpawnDistance and deletes the ones left far away. They are local, frozen objects at the same
+-- position on every client: each rack's key (model + position) is the same for everyone.
 --
--- /gunrack [modelo] (server/placement.lua) manda pousar: o prop aparece transparente onde a câmara aponta,
--- a roda do rato roda (Shift: fino), PageUp/PageDown sobem e descem, E pousa e Backspace cancela.
+-- /gunrack [model] (server/placement.lua) starts placing: the prop shows as a ghost where the camera points, the mouse
+-- wheel rotates it (Shift: fine), PageUp/PageDown raise and lower it, E places it and Backspace cancels.
 
 if not Config.Placement.Enabled then return end
 
 local P = Config.Placement
-local spawned = {}     -- [id] = entidade
+local spawned = {}     -- [id] = entity
 local placing = false
 
 local KEYS = { place = 38, cancel = 177, turnA = 15, turnB = 14, fine = 21, liftUp = 10, liftDown = 11 }
-local HINT = '[E] Pousar  |  [Roda] Rodar  |  [Shift + Roda] Rodar fino  |  [PgUp] [PgDn] Altura  |  [Backspace] Cancelar'
+local HINT = '[E] Place  |  [Wheel] Rotate  |  [Shift + Wheel] Fine rotate  |  [PgUp] [PgDn] Height  |  [Backspace] Cancel'
 
 local function loadModel(hash)
     if not IsModelInCdimage(hash) or not IsModelValid(hash) then return false end
@@ -39,7 +39,7 @@ local function changed()
 end
 
 -- ===================================================================================================
--- Os props colocados
+-- Placed props
 -- ===================================================================================================
 
 local function spawn(p)
@@ -50,8 +50,8 @@ local function spawn(p)
     if not ent or ent == 0 then return nil end
     SetEntityHeading(ent, p.h + 0.0)
     FreezeEntityPosition(ent, true)
-    -- Num interior, o prop vai para a sala em que foi pousado: um objeto de script ficava na sala onde a origem caiu
-    -- e desaparecia conforme o sítio para onde se olhava.
+    -- Inside an interior, the prop goes to the room it was placed in: a script object would stay in the room its
+    -- origin fell in and vanish depending on where you looked from.
     local interior = GetInteriorAtCoords(p.x, p.y, p.z)
     if interior ~= 0 and p.room then ForceRoomForEntity(ent, interior, p.room) end
     return ent
@@ -73,7 +73,7 @@ local function syncNow()
             local d = #(me - vector3(p.x, p.y, p.z))
             local ent = spawned[p.id]
             if ent and DoesEntityExist(ent) then
-                -- o mesmo id com outra posição ou modelo (lista refeita): cria de novo
+                -- the same id with another position or model (rebuilt list): create it again
                 local c = GetEntityCoords(ent)
                 if (GetEntityModel(ent) & 0xFFFFFFFF) ~= (joaat(p.model) & 0xFFFFFFFF) or #(c - vector3(p.x, p.y, p.z)) > 0.05 then
                     deleteEntity(ent)
@@ -101,7 +101,7 @@ local function syncNow()
     if any then changed() end
 end
 
---- Uma de cada vez (criar um prop espera pelo modelo); um pedido a meio corre outra vez no fim.
+--- One at a time (creating a prop waits for its model); a request in the middle runs again at the end.
 local function sync()
     if syncing then
         again = true
@@ -128,7 +128,7 @@ AddStateBagChangeHandler('norte_gunracks_placed', 'global', function()
 end)
 
 -- ===================================================================================================
--- /gunrack: pousar
+-- /gunrack: placing
 -- ===================================================================================================
 
 local function camDirection()
@@ -147,7 +147,7 @@ local function aim(reach, ignore)
     return coords
 end
 
---- As 12 arestas da caixa do modelo.
+--- The 12 edges of the model's bounding box.
 local function drawBox(ent)
     local mn, mx = GetModelDimensions(GetEntityModel(ent))
     local c = {}
@@ -164,15 +164,15 @@ local function drawBox(ent)
     end
 end
 
---- Um modelo escolhido numa janela, ou nil.
+--- A model picked in a dialog, or nil.
 local function pickModel()
     local options = {}
     for _, m in ipairs(GunRacks.Models) do
         local t = GunRacks.Type(m)
-        options[#options + 1] = { label = ('%s (%s, %d lugares)'):format(t.label or m, m, t.slotCount), value = m }
+        options[#options + 1] = { label = ('%s (%s, %d slots)'):format(t.label or m, m, t.slotCount), value = m }
     end
-    local values = Whip.core:Input('Colocar armário', {
-        { type = 'select', label = 'Modelo', options = options, default = options[1] and options[1].value, required = true },
+    local values = Whip.core:Input('Place gun rack', {
+        { type = 'select', label = 'Model', options = options, default = options[1] and options[1].value, required = true },
     })
     local model = type(values) == 'table' and values[1] or nil
     return GunRacks.Type(model) and model or nil
@@ -187,7 +187,7 @@ end
 local function place(model)
     local hash = joaat(model)
     if not loadModel(hash) then
-        Whip.core:Notify(('O modelo %s não carregou'):format(model), 'error')
+        Whip.core:Notify(('Model %s did not load'):format(model), 'error')
         return
     end
     local me = GetEntityCoords(PlayerPedId())
@@ -199,7 +199,7 @@ local function place(model)
     FreezeEntityPosition(ghost, true)
 
     local mn = GetModelDimensions(hash)
-    local heading = (GetEntityHeading(PlayerPedId()) + 180.0) % 360.0   -- de frente para o jogador
+    local heading = (GetEntityHeading(PlayerPedId()) + 180.0) % 360.0   -- facing the player
     local lift, pos, ok = 0.0, nil, false
 
     Whip.core:BlockControls('norte_gunracks_place', {
@@ -218,7 +218,7 @@ local function place(model)
 
         local hit = aim(P.Reach, ghost)
         if hit then
-            pos = vector3(hit.x, hit.y, hit.z - mn.z + lift)   -- o fundo da caixa assenta no ponto tocado
+            pos = vector3(hit.x, hit.y, hit.z - mn.z + lift)   -- the bottom of the box rests on the point hit
             SetEntityCoordsNoOffset(ghost, pos.x, pos.y, pos.z, false, false, false)
             SetEntityHeading(ghost, heading)
             drawBox(ghost)
@@ -229,7 +229,7 @@ local function place(model)
                 ok = true
                 break
             end
-            Whip.core:Notify('Aponta para o chão ou para a parede', 'error')
+            Whip.core:Notify('Aim at the floor or a wall', 'error')
         end
         if IsDisabledControlJustPressed(0, KEYS.cancel) then break end
         Wait(0)
@@ -238,16 +238,16 @@ local function place(model)
     deleteEntity(ghost)
     Whip.core:HideText()
     Whip.core:UnblockControls('norte_gunracks_place')
-    changed()   -- o fantasma deixava pontos do armário pelo caminho
+    changed()   -- the ghost left rack prompts along its path
     if not ok then return end
 
     local ped = PlayerPedId()
     local room = GetInteriorFromEntity(ped) ~= 0 and signed32(GetRoomKeyFromEntity(ped)) or 0
     local id, why = Whip.core:Callback('norte_gunracks:place:add', model, pos.x, pos.y, pos.z, heading, room)
     if id then
-        Whip.core:Notify(('Armário #%s colocado'):format(tostring(id)), 'success')
+        Whip.core:Notify(('Rack #%s placed'):format(tostring(id)), 'success')
     else
-        Whip.core:Notify(why or 'Não foi possível colocar o armário', 'error')
+        Whip.core:Notify(why or 'Could not place the rack', 'error')
     end
 end
 

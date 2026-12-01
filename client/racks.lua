@@ -1,47 +1,47 @@
--- norte_gunracks — cliente
+-- norte_gunracks — client
 --
--- Cada armário (prop_cs_gunrack e os props de data/props.lua) perto do jogador (AddAction com at.model e
--- onFound / onLost) pede ao servidor o que tem e desenha as armas guardadas, presas ao prop nos lugares do seu modelo.
--- O armário tem dois E, um de cada vez:
---   "Guardar arma", com uma arma na mão: uma cópia transparente dela mostra o lugar, as setas escolhem outro, E guarda.
---   "Tirar arma", de mãos livres: a arma escolhida sobe um pouco, as setas escolhem outra, E tira.
--- Backspace cancela os dois.
+-- Every rack (prop_cs_gunrack and the props in data/props.lua) near the player (AddAction with at.model and
+-- onFound / onLost) asks the server what it holds and draws the stored weapons, attached to the prop at the slots of
+-- its model. The rack has two E options, one at a time:
+--   "Store weapon", with a weapon in hand: a ghost copy of it shows the slot, the arrows pick another, E stores it.
+--   "Take weapon", with free hands: the chosen weapon lifts a little, the arrows pick another, E takes it.
+-- Backspace cancels both.
 --
--- Os armários com portas (doors em data/props.lua) têm "Abrir" e "Fechar": cada porta é um objeto local preso ao corpo
--- na dobradiça, que roda quando o servidor diz que abriu ou fechou. Os lugares com on = n ficam presos à porta n e
--- rodam com ela. No cofre (code = true), "Abrir cofre" pede o código numa janela; o primeiro a abrir escolhe-o.
+-- Racks with doors (doors in data/props.lua) have "Open" and "Close": each door is a local object attached to the
+-- body at its hinge, which swings when the server says it opened or closed. Slots with on = n are attached to door n
+-- and swing with it. On safes (code = true), "Open safe" asks for the code on the keypad; the first one sets it.
 --
--- O whip_core identifica o ponto de um prop pela posição dele, e só o tira quando o jogador se afasta: um armário
--- que mudou de sítio ou desapareceu (um /gunrack a pousar, um prop apagado) deixava pontos repetidos. Quando isso
--- acontece, as ações voltam a ser declaradas (refreshPrompts), o que limpa os pontos e os volta a pôr nos certos.
+-- whip_core identifies a prop's prompt point by its position, and only removes it when the player walks away: a
+-- rack that moved or disappeared (a /gunrack ghost, a deleted prop) left repeated points. When that happens the
+-- actions are declared again (refreshPrompts), which clears the points and puts them back on the real racks.
 --
--- As armas e a porta são objetos locais: cada jogo desenha os seus a partir do que o servidor diz.
+-- Weapons and doors are local objects: each client draws its own from what the server says.
 
--- Os armários são seguidos pela entidade, não pelo id de prop do whip_core: esse id leva o nome de cada ação e a
--- posição em que o prop foi visto, por isso muda entre ações e quando um prop criado depois ainda se está a mexer.
+-- Racks are tracked by entity, not by whip_core's prop id: that id carries each action's name and the position the
+-- prop was seen at, so it changes between actions and while a freshly created prop is still moving.
 local Rack = GunRacks
 local Doors = Config.Doors
 local Code = Config.Code
-local racks = {}      -- [entidade] = { entity, model, key, coords, items, objects, pooled, door?, open?, angle? }
-local byKey = {}      -- [chave do armário] = entidade
+local racks = {}      -- [entity] = { entity, model, key, coords, items, objects, pooled, doorEnts, open?, ... }
+local byKey = {}      -- [rack key] = entity
 local MODEL_BY_HASH = {}
 for _, model in ipairs(Rack.Models) do MODEL_BY_HASH[joaat(model) & 0xFFFFFFFF] = model end
 local picking = false
 
-local KEYS = { prev = 174, next = 175, confirm = 38, cancel = 177 }   -- seta esquerda, seta direita, E, Backspace
-local PICK_HINT = 'Lugar %d de %d%s  |  [←] [→] Escolher  |  [E] Guardar  |  [Backspace] Cancelar'
-local TAKE_HINT = '%s · lugar %d%s  |  [←] [→] Escolher  |  [E] Tirar  |  [Backspace] Cancelar'
+local KEYS = { prev = 174, next = 175, confirm = 38, cancel = 177 }   -- left arrow, right arrow, E, Backspace
+local PICK_HINT = 'Slot %d of %d%s  |  [←] [→] Choose  |  [E] Store  |  [Backspace] Cancel'
+local TAKE_HINT = '%s · slot %d%s  |  [←] [→] Choose  |  [E] Take  |  [Backspace] Cancel'
+local LIFT = 0.06     -- metres the chosen weapon rises, on the rack's up axis
 
---- ' (SMG)' e afins, para o texto ao escolher; vazio no prop_cs_gunrack.
+--- ' (SMG)' and the like, for the text while choosing; empty on prop_cs_gunrack.
 local function classText(model, slot)
     local cls = Rack.SlotClass(model, slot)
     local name = cls and Config.ClassNames[cls]
     return name and (' (%s)'):format(name) or ''
 end
-local LIFT = 0.06     -- metros que a arma escolhida sobe, no eixo de cima do armário
 
 -- ===================================================================================================
--- Utilitários
+-- Utilities
 -- ===================================================================================================
 
 local function loadModel(hash)
@@ -62,7 +62,7 @@ local function deleteEntity(ent)
     end
 end
 
---- Os lugares chegam do servidor com chaves inteiras; um JSON pelo caminho podia trazê-las em texto.
+--- Slots come from the server with integer keys; a JSON on the way could turn them into strings.
 local function normalise(items)
     local out = {}
     if type(items) ~= 'table' then return out end
@@ -80,7 +80,7 @@ local function normalise(items)
     return out
 end
 
---- A entidade a que um lugar se prende: o armário, ou a porta n nos lugares on = n.
+--- The entity a slot is attached to: the rack, or door n for slots with on = n.
 local function holderOf(r, fit)
     if fit.on then
         local door = r.doorEnts and r.doorEnts[fit.on]
@@ -89,10 +89,9 @@ local function holderOf(r, fit)
     return r.entity
 end
 
---- Põe `obj` na mesma sala do interior que `parent`. Dentro de um MLO o GTA desenha cada entidade só quando a sala
---- dela está à vista; um objeto feito por script fica na sala onde a origem caiu (ou na de fora), e as armas e as
---- portas desapareciam conforme o sítio para onde se olhava. Fora de um interior, tira-o de qualquer sala (um objeto
---- de arma do monte pode vir de outro armário).
+--- Puts `obj` in the same interior room as `parent`. Inside an MLO, GTA draws each entity only when its room is in
+--- view; a script object stays in the room its origin fell in (or outside), so weapons and doors vanished depending
+--- on where you looked from. Outside an interior, clears any room (a pooled weapon object may come from another rack).
 local function sameRoom(obj, parent)
     if not (obj and DoesEntityExist(obj) and parent and DoesEntityExist(parent)) then return end
     local interior = GetInteriorFromEntity(parent)
@@ -100,7 +99,7 @@ local function sameRoom(obj, parent)
     if interior ~= 0 and room ~= 0 then
         ForceRoomForEntity(obj, interior, room)
         if GetRoomKeyFromEntity(obj) ~= room then
-            -- o número do interior que o ForceRoomForEntity aceita pode ser o das coordenadas (interior_rooms.lua)
+            -- the interior id ForceRoomForEntity accepts may be the one at the coords
             local c = GetEntityCoords(parent)
             local other = GetInteriorAtCoords(c.x, c.y, c.z)
             if other ~= 0 and other ~= interior then ForceRoomForEntity(obj, other, room) end
@@ -110,7 +109,7 @@ local function sameRoom(obj, parent)
     end
 end
 
---- Uma arma presa ao armário no encaixe do seu modelo (rotação em ordem 2, como foi medida). `lift` sobe-a.
+--- A weapon attached to the rack at its model's slot (rotation order 2, as measured). `lift` raises it.
 local function attachToRack(obj, r, fit, lift)
     local holder = holderOf(r, fit)
     if not holder then return false end
@@ -120,7 +119,7 @@ local function attachToRack(obj, r, fit, lift)
     return true
 end
 
---- Um objeto local com o modelo de uma arma, sem colisão, preso a um lugar do armário.
+--- A local object with a weapon's model, without collision, attached to a rack slot.
 local function spawnProp(r, weapon, slot)
     local fit = Rack.SlotFor(r.model, weapon, slot)
     local info = Rack.WeaponInfo(weapon)
@@ -140,20 +139,20 @@ local function spawnProp(r, weapon, slot)
 end
 
 -- ===================================================================================================
--- Armas com as peças: CreateWeaponObject
+-- Weapons with their components: CreateWeaponObject
 -- ===================================================================================================
 --
--- Para mostrar acessórios e carregador, a arma do armário é um objeto de arma do GTA, que aceita peças. No GTA V
--- Enhanced, apagar estes objetos algumas vezes rebenta o jogo (citizenfx/rfc #495, o mesmo aviso da bancada do
--- gunny): por isso não se apagam, escondem-se e voltam a ser usados.
+-- To show attachments and magazine, a rack weapon is a GTA weapon object, which accepts components. On GTA V
+-- Enhanced, deleting these objects sometimes crashes the game (citizenfx/rfc #495): so they are never deleted, they
+-- are hidden and reused.
 
-local WO = GunRacks.WeaponObject   -- shared/weapon_objects.lua: o monte de objetos de arma e o vestir
+local WO = GunRacks.WeaponObject   -- client/weapon_objects.lua: the weapon object pool and dressing
 
 local function releaseGun(obj, weapon) WO.Release(obj, weapon) end
 
---- A arma de um lugar como foi guardada: os acessórios montados e o carregador que tinha (sem carregador, sem
---- nenhum). Só quando o modelo da arma no GTA é o modelo em que os lugares foram medidos; senão (a Assault Rifle,
---- medida no prop whip_gunprop_assaultrifle) o prop simples, sem peças. Devolve o objeto e se é do monte.
+--- A slot's weapon as it was stored: mounted attachments and its magazine (none without one). Only when the weapon's
+--- GTA model is the one the slots were measured on; otherwise (the Assault Rifle, measured on the
+--- whip_gunprop_assaultrifle prop) the plain prop, without components. Returns the object and whether it is pooled.
 local function spawnWeapon(r, entry, slot)
     local weapon = entry.item
     local fit = Rack.SlotFor(r.model, weapon, slot)
@@ -166,17 +165,17 @@ local function spawnWeapon(r, entry, slot)
 
     local obj = WO.Take(weapon, GetEntityCoords(r.entity))
     if not obj then return spawnProp(r, weapon, slot), false end
-    WO.Dress(obj, entry)   -- carregador, acessórios e pintura, como foi guardada
+    WO.Dress(obj, entry)   -- magazine, attachments and tint, as stored
 
     attachToRack(obj, r, fit)
     return obj, true
 end
 
 -- ===================================================================================================
--- As portas
+-- Doors
 -- ===================================================================================================
 
---- Prende cada porta ao corpo na dobradiça, aberta a fração r.doorK (0 fechada, 1 aberta).
+--- Attaches each door to the body at its hinge, opened by fraction r.doorK (0 closed, 1 open).
 local function attachDoors(r)
     local t = Rack.Type(r.model)
     for i, d in ipairs(t.doors or {}) do
@@ -213,7 +212,7 @@ local function deleteDoors(r)
     r.doorEnts = {}
 end
 
---- Roda as portas até ao estado novo, em Doors.AnimMs. Uma volta nova interrompe a anterior.
+--- Swings the doors to their new state over Doors.AnimMs. A new swing interrupts the previous one.
 local function swingDoors(r)
     r.swing = (r.swing or 0) + 1
     local my = r.swing
@@ -233,7 +232,7 @@ local function swingDoors(r)
 end
 
 -- ===================================================================================================
--- As armas guardadas
+-- Stored weapons
 -- ===================================================================================================
 
 local function clearVisuals(r)
@@ -247,9 +246,9 @@ end
 local function take(r, slot)
     local ok, why = Whip.core:Callback('norte_gunracks:take', r.model, r.coords.x, r.coords.y, r.coords.z, slot)
     if ok == true then
-        Whip.core:Notify('Arma tirada do armário', 'success')
+        Whip.core:Notify('Weapon taken from the rack', 'success')
     else
-        Whip.core:Notify(why or 'Não foi possível tirar a arma', 'error')
+        Whip.core:Notify(why or 'Could not take the weapon', 'error')
     end
 end
 
@@ -279,12 +278,10 @@ local function forget(ent)
     if byKey[r.key] == ent then byKey[r.key] = nil end
 end
 
---- O registo do armário desta entidade, criado ou refeito se ela mudou de sítio; nesse caso pede o conteúdo ao
---- servidor (espera pela resposta). nil se a entidade não é um armário.
--- Armários que outro recurso usa com regras próprias (ex.: o cacifo de uma polícia): o servidor
--- desse recurso põe as posições em GlobalState.norte_gunracks_ignore = { { x, y, z }, ... }. Um prop a menos de 1,5 m
--- de uma delas não é tratado aqui (sem armas desenhadas, sem opções, sem ponto).
-local ignoredEnts = {}   -- [entidade] = true: props de outros recursos (export IgnoreEntity)
+-- Racks another resource uses with its own rules (e.g. a police locker): that resource's server puts their
+-- positions in GlobalState.norte_gunracks_ignore = { { x, y, z }, ... }. A prop within 1.5 m of one of them is not
+-- handled here (no weapons drawn, no options, no prompt point).
+local ignoredEnts = {}   -- [entity] = true: other resources' props (IgnoreEntity export)
 
 local function ignored(ent)
     if ignoredEnts[ent] then return true end
@@ -300,6 +297,8 @@ local function ignored(ent)
     return false
 end
 
+--- This entity's rack record, created or rebuilt if it moved; in that case it asks the server for the contents
+--- (waits for the answer). nil if the entity is not a rack.
 local function track(ent)
     local model = modelOf(ent)
     if not model or ignored(ent) then return nil end
@@ -309,7 +308,7 @@ local function track(ent)
     if r and r.key == key then return r end
     if r then forget(ent) end
     local other = byKey[key]
-    if other and other ~= ent then forget(other) end   -- o mesmo armário com outra entidade (prop recriado)
+    if other and other ~= ent then forget(other) end   -- the same rack with another entity (prop recreated)
 
     local t = Rack.Type(model)
     r = { entity = ent, model = model, hasDoors = t.doors ~= nil, code = t.code, key = key, coords = c, items = {},
@@ -318,7 +317,7 @@ local function track(ent)
     byKey[key] = ent
 
     local answer = Whip.core:Callback('norte_gunracks:get', model, c.x, c.y, c.z)
-    if racks[ent] ~= r then return racks[ent] end   -- refeito ou perdido entretanto
+    if racks[ent] ~= r then return racks[ent] end   -- rebuilt or lost meanwhile
     if type(answer) == 'table' then
         r.items = normalise(answer.items)
         r.open = answer.open == true
@@ -329,13 +328,13 @@ local function track(ent)
     return r
 end
 
---- Uma vez por segundo, enquanto houver armários seguidos: esquece os que desapareceram ou ficaram longe, e volta a
---- seguir um que mudou de sítio depois de ele parar (a mesma posição em duas voltas), para um prop a ser colocado
---- não pedir o conteúdo a cada passo.
-local refreshPrompts   -- declarado mais abaixo, com as ações
+--- Once a second while racks are tracked: forgets those that disappeared or are far away, and tracks again one that
+--- moved once it stops (the same position on two passes), so a prop being placed does not ask for its contents at
+--- every step.
+local refreshPrompts   -- declared further down, with the actions
 local refreshAt = nil
 
---- Pede uma limpeza dos pontos daqui a pouco (várias mudanças seguidas dão uma só).
+--- Asks for a prompt cleanup shortly (several changes in a row give one).
 local function promptsChanged()
     refreshAt = GetGameTimer() + 1500
 end
@@ -374,7 +373,7 @@ local function ensureWatch()
     end)
 end
 
---- O armário de uma interação: o que está seguido, ou seguido agora (espera pelo servidor).
+--- The rack of an interaction: the tracked one, or tracked now (waits for the server).
 local function rackFromCtx(ctx)
     local ent = ctx and ctx.entity
     if not modelOf(ent) then return nil end
@@ -395,7 +394,7 @@ local function rackLost(ctx)
     end
 end
 
--- Um prop de armário apareceu ou desapareceu (o /gunrack, client/placement.lua).
+-- A rack prop appeared or disappeared (/gunrack, client/placement.lua).
 AddEventHandler('norte_gunracks:propsChanged', function()
     if refreshPrompts then refreshPrompts() end
 end)
@@ -416,11 +415,11 @@ RegisterNetEvent('norte_gunracks:door', function(key, open)
     if not r or not r.hasDoors then return end
     r.open = open == true
     if r.code then r.hasCode = true end
-    swingDoors(r)   -- uma escolha a meio neste armário acaba sozinha (stillUsable) quando ele fecha
+    swingDoors(r)   -- a choice in progress on this rack ends by itself (stillUsable) when it closes
 end)
 
 -- ===================================================================================================
--- Guardar: escolher o lugar
+-- Store: choosing the slot
 -- ===================================================================================================
 
 local function freeSlots(r, weapon)
@@ -436,14 +435,14 @@ local function stillUsable(r)
     return true
 end
 
---- O lugar escolhido, ou nil se o jogador cancelou ou saiu dali.
+--- The chosen slot, or nil if the player cancelled or walked away.
 local function chooseSlot(r, weapon)
     local slots = freeSlots(r, weapon)
-    if #slots == 0 then return nil, 'Não há lugar livre para esta arma' end
+    if #slots == 0 then return nil, 'No free slot for this weapon' end
 
     local info = Rack.WeaponInfo(weapon)
     local hash = info and info.prop and joaat(info.prop)
-    if not hash or not loadModel(hash) then return nil, 'Não foi possível mostrar a arma' end
+    if not hash or not loadModel(hash) then return nil, 'Could not show the weapon' end
 
     local c = GetEntityCoords(r.entity)
     local ghost = CreateObject(hash, c.x, c.y, c.z, false, false, false)
@@ -481,7 +480,7 @@ local function chooseSlot(r, weapon)
             show()
         end
 
-        -- O E que abriu isto não conta: só um E novo, depois de 250 ms.
+        -- The E that opened this does not count: only a new E, after 250 ms.
         if GetGameTimer() - startedAt > 250 and IsDisabledControlJustPressed(0, KEYS.confirm) then
             chosen = slots[index]
             break
@@ -500,17 +499,17 @@ local function storeWeapon(ctx)
     if picking then return end
     local r = rackFromCtx(ctx)
     if not r then
-        if ctx.refuse then ctx.refuse('O armário ainda está a carregar') end
+        if ctx.refuse then ctx.refuse('The rack is still loading') end
         return
     end
 
     local drawn = exports.whip_gunny:GetDrawnWeapon()
     if not drawn then
-        if ctx.refuse then ctx.refuse('Tens de ter uma arma na mão') end
+        if ctx.refuse then ctx.refuse('You need a weapon in your hand') end
         return
     end
     if not Rack.Fits(r.model, drawn.item) then
-        if ctx.refuse then ctx.refuse('Esta arma não cabe neste armário') end
+        if ctx.refuse then ctx.refuse('This weapon does not fit this rack') end
         return
     end
 
@@ -528,24 +527,24 @@ local function storeWeapon(ctx)
         return
     end
 
-    -- A arma vai para o coldre primeiro: o gunny guarda as balas dela antes de ela sair dos bolsos.
+    -- The weapon goes to the holster first: gunny saves its rounds before it leaves the pockets.
     local free, blocked = Whip.core:FreeHands()
     if not free then
-        Whip.core:Notify(blocked or 'Não consegues guardar a arma agora', 'error')
+        Whip.core:Notify(blocked or 'You cannot store the weapon right now', 'error')
         return
     end
 
     local done, err = Whip.core:Callback('norte_gunracks:store', r.model, r.coords.x, r.coords.y, r.coords.z,
         slot, { sub = drawn.pocket or 'player', slot = drawn.slot })
     if done == true then
-        Whip.core:Notify(('%s guardada no lugar %d'):format(drawn.label or 'Arma', slot), 'success')
+        Whip.core:Notify(('%s stored in slot %d'):format(drawn.label or 'Weapon', slot), 'success')
     else
-        Whip.core:Notify(err or 'Não foi possível guardar a arma', 'error')
+        Whip.core:Notify(err or 'Could not store the weapon', 'error')
     end
 end
 
 -- ===================================================================================================
--- Tirar: escolher a arma
+-- Take: choosing the weapon
 -- ===================================================================================================
 
 local function occupiedSlots(r)
@@ -555,11 +554,11 @@ local function occupiedSlots(r)
     return out
 end
 
---- O lugar da arma escolhida, ou nil se o jogador cancelou ou saiu dali. A escolhida sobe LIFT metros; as outras
---- ficam no sítio. Se o armário mudar entretanto (outro jogador), a lista e a arma levantada acompanham.
+--- The chosen weapon's slot, or nil if the player cancelled or walked away. The chosen one rises LIFT metres; the
+--- others stay put. If the rack changes meanwhile (another player), the list and the lifted weapon follow.
 local function chooseTake(r)
     local slots = occupiedSlots(r)
-    if #slots == 0 then return nil, 'O armário está vazio' end
+    if #slots == 0 then return nil, 'The rack is empty' end
 
     local index, chosen = 1, nil
     local liftedObj, liftedSlot = nil, nil
@@ -587,7 +586,7 @@ local function chooseTake(r)
             liftedObj, liftedSlot = obj, slot
         end
         local info = entry and Rack.WeaponInfo(entry.item)
-        Whip.core:ShowText(TAKE_HINT:format(info and info.label or 'Arma', slot, classText(r.model, slot)),
+        Whip.core:ShowText(TAKE_HINT:format(info and info.label or 'Weapon', slot, classText(r.model, slot)),
             { position = 'bottom', icon = 'pickup' })
     end
 
@@ -604,7 +603,7 @@ local function chooseTake(r)
         if #(GetEntityCoords(ped) - r.coords) > Config.Reach + 1.0 then break end
         if exports.whip_gunny:IsWeaponDrawn() then break end
 
-        -- O armário mudou (o servidor mandou outro conteúdo e as armas foram desenhadas de novo).
+        -- The rack changed (the server sent new contents and the weapons were redrawn).
         local current = slots[index]
         local now = occupiedSlots(r)
         if #now == 0 then break end
@@ -644,7 +643,7 @@ local function takeWeapon(ctx)
     if picking then return end
     local r = rackFromCtx(ctx)
     if not r then
-        if ctx.refuse then ctx.refuse('O armário ainda está a carregar') end
+        if ctx.refuse then ctx.refuse('The rack is still loading') end
         return
     end
 
@@ -665,31 +664,31 @@ local function takeWeapon(ctx)
 end
 
 -- ===================================================================================================
--- Portas e código
+-- Doors and codes
 -- ===================================================================================================
 --
--- O código escreve-se no teclado da porta (client/keypad.lua), numa thread à parte: o onSelect volta logo e o prompt
--- fecha. Sem a porta desenhada (o modelo não carregou), pede-se numa janela do whip_core (Input).
+-- The code is typed on the door's keypad (client/keypad.lua), in a separate thread: onSelect returns at once and the
+-- prompt closes. Without the door drawn (the model did not load), it is asked in a whip_core dialog (Input).
 
 local function doorCall(r, action, code)
     return Whip.core:Callback('norte_gunracks:door', action, r.model, r.coords.x, r.coords.y, r.coords.z, code or '')
 end
 
---- Pede o código numa janela. Devolve o texto, ou nil se o jogador fechou a janela.
+--- Asks for the code in a dialog. Returns the text, or nil if the player closed the dialog.
 local function askCode(title)
     local values = Whip.core:Input(title, {
-        { type = 'password', label = ('Código (%d a %d algarismos)'):format(Code.Min, Code.Max), required = true },
+        { type = 'password', label = ('Code (%d to %d digits)'):format(Code.Min, Code.Max), required = true },
     })
     local code = type(values) == 'table' and tostring(values[1] or '') or nil
     if not code or code == '' then return nil end
     if not code:match('^%d+$') or #code < Code.Min or #code > Code.Max then
-        Whip.core:Notify(('O código tem de ter %d a %d algarismos'):format(Code.Min, Code.Max), 'error')
+        Whip.core:Notify(('The code must have %d to %d digits'):format(Code.Min, Code.Max), 'error')
         return nil
     end
     return code
 end
 
---- A porta com o teclado deste cofre e o teclado (Config.Keypads), ou nil se ela não está desenhada.
+--- The door holding this safe's keypad and the keypad (Config.Keypads), or nil if it is not drawn.
 local function keypadDoor(r)
     local kp = Config.Keypads and Config.Keypads[r.model]
     local door = kp and r.doorEnts and r.doorEnts[kp.door]
@@ -700,25 +699,25 @@ end
 local function setCode(r, title)
     local door, kp = keypadDoor(r)
     if door then
-        local saved = GunRacks.Keypad.Run(door, kp, 'NOVO CODIGO', function(code)
+        local saved = GunRacks.Keypad.Run(door, kp, 'NEW CODE', function(code)
             return doorCall(r, 'setcode', code)
         end)
-        if saved then Whip.core:Notify('Código do cofre guardado', 'success') end
+        if saved then Whip.core:Notify('Safe code saved', 'success') end
         return
     end
     local code = askCode(title)
     if not code then return end
     local ok, why = doorCall(r, 'setcode', code)
     if ok == true then
-        Whip.core:Notify('Código do cofre guardado', 'success')
+        Whip.core:Notify('Safe code saved', 'success')
     else
-        Whip.core:Notify(why or 'Não foi possível guardar o código', 'error')
+        Whip.core:Notify(why or 'Could not save the code', 'error')
     end
 end
 
 local busyDoor = false
 
---- Corre fn(r) numa thread à parte, uma de cada vez, com o armário da interação.
+--- Runs fn(r) in a separate thread, one at a time, with the interaction's rack.
 local function doorTask(ctx, fn)
     local ent = ctx and ctx.entity
     if busyDoor then return end
@@ -740,16 +739,16 @@ local function openDoors(ctx)
     doorTask(ctx, function(r)
         if not r.code then
             local ok, why = doorCall(r, 'open')
-            if ok ~= true then Whip.core:Notify(why or 'Não foi possível abrir', 'error') end
+            if ok ~= true then Whip.core:Notify(why or 'Could not open it', 'error') end
             return
         end
         if not r.hasCode then
-            setCode(r, 'Escolhe o código do cofre')
+            setCode(r, 'Choose the safe code')
             return
         end
         local door, kp = keypadDoor(r)
         if door then
-            local opened = GunRacks.Keypad.Run(door, kp, 'CODIGO', function(code)
+            local opened = GunRacks.Keypad.Run(door, kp, 'CODE', function(code)
                 local ok, why = doorCall(r, 'open', code)
                 if ok == true then return true end
                 if why == 'nocode' then r.hasCode = false end
@@ -759,17 +758,17 @@ local function openDoors(ctx)
             if opened then PlaySoundFrontend(-1, 'Hack_Success', 'DLC_HEIST_BIOLAB_PREP_HACKING_SOUNDS', true) end
             return
         end
-        local code = askCode('Código do cofre')
+        local code = askCode('Safe code')
         if not code then return end
         local ok, why = doorCall(r, 'open', code)
         if ok == true then
             PlaySoundFrontend(-1, 'Hack_Success', 'DLC_HEIST_BIOLAB_PREP_HACKING_SOUNDS', true)
         elseif why == 'nocode' then
             r.hasCode = false
-            Whip.core:Notify('Este cofre ainda não tem código: escolhe um', 'info')
+            Whip.core:Notify('This safe has no code yet: choose one', 'info')
         else
             PlaySoundFrontend(-1, 'Hack_Failed', 'DLC_HEIST_BIOLAB_PREP_HACKING_SOUNDS', true)
-            Whip.core:Notify(why or 'Código errado', 'error')
+            Whip.core:Notify(why or 'Wrong code', 'error')
         end
     end)
 end
@@ -777,12 +776,12 @@ end
 local function closeDoors(ctx)
     doorTask(ctx, function(r)
         local ok, why = doorCall(r, 'close')
-        if ok ~= true then Whip.core:Notify(why or 'Não foi possível fechar', 'error') end
+        if ok ~= true then Whip.core:Notify(why or 'Could not close it', 'error') end
     end)
 end
 
 -- ===================================================================================================
--- Declarações
+-- Declarations
 -- ===================================================================================================
 
 local function rackOf(ctx)
@@ -790,9 +789,9 @@ local function rackOf(ctx)
 end
 
 local function usable(ctx)
-    -- armario de outro recurso (GlobalState.norte_gunracks_ignore): as opcoes sao as dele, nao estas
+    -- another resource's rack (GlobalState.norte_gunracks_ignore): the options are its own, not these
     if ctx and ctx.entity and ignored(ctx.entity) then return false end
-    -- um prop que ja foi apagado (o ponto do whip_core ainda la estava): nada a fazer nele
+    -- a prop that was already deleted (whip_core's point was still there): nothing to do on it
     if ctx and ctx.entity and not DoesEntityExist(ctx.entity) then return false end
     local r = rackOf(ctx)
     if r and r.hasDoors and not r.open then return false end
@@ -804,7 +803,7 @@ local function actionFor(model)
     local options = {
         {
             id = 'store',
-            label = 'Guardar arma',
+            label = 'Store weapon',
             icon = 'place',
             canInteract = function(ctx)
                 return not picking and usable(ctx) and exports.whip_gunny:IsWeaponDrawn() == true
@@ -813,7 +812,7 @@ local function actionFor(model)
         },
         {
             id = 'take',
-            label = 'Tirar arma',
+            label = 'Take weapon',
             icon = 'pickup',
             canInteract = function(ctx)
                 if picking or not usable(ctx) or exports.whip_gunny:IsWeaponDrawn() == true then return false end
@@ -826,7 +825,7 @@ local function actionFor(model)
     if t.doors then
         table.insert(options, 1, {
             id = 'open',
-            label = t.code and 'Abrir cofre' or 'Abrir portas',
+            label = t.code and 'Open safe' or 'Open doors',
             icon = 'unlock',
             canInteract = function(ctx)
                 local r = rackOf(ctx)
@@ -836,7 +835,7 @@ local function actionFor(model)
         })
         options[#options + 1] = {
             id = 'close',
-            label = t.code and 'Fechar cofre' or 'Fechar portas',
+            label = t.code and 'Close safe' or 'Close doors',
             icon = 'lock',
             canInteract = function(ctx)
                 local r = rackOf(ctx)
@@ -847,19 +846,19 @@ local function actionFor(model)
         if t.code then
             options[#options + 1] = {
                 id = 'code',
-                label = 'Mudar código',
+                label = 'Change code',
                 icon = 'settings',
                 canInteract = function(ctx)
                     local r = rackOf(ctx)
                     return not picking and not busyDoor and r ~= nil and r.open == true
                 end,
                 onSelect = function(ctx)
-                    doorTask(ctx, function(r) setCode(r, 'Novo código do cofre') end)
+                    doorTask(ctx, function(r) setCode(r, 'New safe code') end)
                 end,
             }
         end
     end
-    -- O ponto à frente do armário (PromptOffsets em config.lua); sem linha, o sítio do whip_core.
+    -- The point in front of the rack (Config.PromptOffsets); without a line, whip_core's default.
     local at = { model = model }
     local off = Config.PromptOffsets and Config.PromptOffsets[model]
     if off then
@@ -872,7 +871,7 @@ local function actionFor(model)
         label = t.label,
         icon = t.code and 'lock' or 'place',
         reach = Config.Reach,
-        -- os armários de outros recursos (ignored) não mostram o ponto
+        -- other resources' racks (ignored) do not show the point
         canInteract = function(ctx)
             local e = ctx and ctx.entity
             return not (e and (ignored(e) or not DoesEntityExist(e)))
@@ -883,8 +882,8 @@ local function actionFor(model)
     }
 end
 
---- Declara de novo as ações: o whip_core larga os pontos que tinha (os repetidos também) e volta a pôr um em cada
---- armário que está mesmo lá.
+--- Declares the actions again: whip_core drops the points it had (repeated ones too) and puts one back on every
+--- rack that is really there.
 refreshPrompts = function()
     for _, model in ipairs(Rack.Models) do
         Whip.core:RemoveAction('rack_' .. model)
@@ -893,12 +892,12 @@ refreshPrompts = function()
 end
 
 Whip.register(function()
-    -- whip_core (re)começou: o que estava desenhado volta a ser pedido pelo onFound de cada prop.
+    -- whip_core (re)started: whatever was drawn is asked for again by each prop's onFound.
     for ent in pairs(racks) do forget(ent) end
     racks, byKey = {}, {}
 
-    -- Um só ponto em cada modelo de armário com as opções, cada uma só quando faz sentido: duas ações no mesmo
-    -- modelo dão dois pontos sobrepostos, e o whip_core mostrava só um deles.
+    -- One point per rack model with all options, each only when it makes sense: two actions on the same model give
+    -- two overlapping points, and whip_core would show only one of them.
     for _, model in ipairs(Rack.Models) do
         Whip.core:AddAction(actionFor(model))
     end
@@ -914,32 +913,32 @@ AddEventHandler('onResourceStop', function(name)
 end)
 
 -- ===================================================================================================
--- Para outros recursos (ex.: o cacifo de armas de uma polícia): as medidas dos armários, só leitura
+-- For other resources (e.g. a police weapon locker): rack measurements, read only
 -- ===================================================================================================
 
---- O encaixe de uma arma num lugar de um armário: { offset, rot, on? } (on = a porta n), ou nil.
+--- How a weapon sits in a rack slot: { offset, rot, on? } (on = door n), or nil.
 exports('GetRackFit', function(model, weapon, slot)
     local f = Rack.SlotFor(model, weapon, tonumber(slot))
     if not f then return nil end
     return { offset = f.offset, rot = f.rot, on = f.on }
 end)
 
---- Pode esta arma ir para este lugar, com estes lugares ocupados ({ [slot] = item })? true ou false, porquê.
+--- Can this weapon go in this slot, with these slots taken ({ [slot] = item })? true, or false and why.
 exports('CanUseRackSlot', function(model, weapon, slot, occupied)
     return Rack.CanUseSlot(model, weapon, math.tointeger(tonumber(slot)) or 0, occupied or {})
 end)
 
---- Quantos lugares tem o modelo, e o modelo (prop) da arma.
+--- How many slots the model has, and the weapon's model (prop).
 exports('GetRackSlotCount', function(model) return Rack.SlotCount(model) end)
 exports('GetRackWeaponProp', function(weapon)
     local info = Rack.WeaponInfo(weapon)
     return info and info.prop or nil
 end)
 
---- Põe um objeto na mesma sala do interior que outro (num MLO os objetos de script desapareciam conforme o ângulo).
+--- Puts an object in the same interior room as another (in an MLO, script objects vanished depending on the angle).
 exports('SameRoom', function(obj, parent) sameRoom(obj, parent) end)
 
---- Um prop de outro recurso (ex.: o cacifo de uma polícia): este recurso não lhe põe as opções dele.
+--- Another resource's prop (e.g. a police locker): this resource does not put its own options on it.
 exports('IgnoreEntity', function(ent, on)
     if type(ent) ~= 'number' or ent == 0 then return end
     ignoredEnts[ent] = on ~= false or nil

@@ -1,27 +1,27 @@
--- norte_gunracks — o teclado do cofre (cliente)
+-- norte_gunracks — the safe keypad (client)
 --
--- O código escreve-se no teclado do modelo da porta (nr_gunsafe_door): a câmara aproxima-se do painel, aparece o
--- cursor, e o jogador clica nas teclas do próprio modelo. Os algarismos aparecem no ecrã verde do teclado.
--- * apaga, # confirma, Backspace ou o botão direito saem.
+-- The code is typed on the keypad of the door model (nr_gunsafe_door): the camera moves to the panel, the cursor
+-- shows, and the player clicks the keys of the model itself. The digits appear on the keypad's green screen.
+-- * clears, # confirms, Backspace or right click leave.
 --
--- As teclas são medidas na textura nr_gr_keypad (256 x 256) e postas
--- no referencial da porta pelo retângulo do teclado de cada cofre (Config.Keypads em config.lua).
+-- The keys are measured on the nr_gr_keypad texture (256 x 256) and placed in door space through each safe's keypad
+-- rectangle (Config.Keypads in config.lua).
 
 GunRacks.Keypad = {}
 
 local Code = Config.Code
 
 local KEYS = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#' }
-local CLICK, BACK, RIGHT = 24, 177, 25   -- botão esquerdo, Backspace, botão direito
+local CLICK, BACK, RIGHT = 24, 177, 25   -- left mouse, Backspace, right mouse
 
---- Um ponto da textura (px, py, de cima para baixo) no referencial da porta do teclado `kp`.
+--- A texture point (px, py, top to bottom) in the space of keypad `kp`'s door.
 local function texToLocal(kp, px, py)
     local x = kp.min.x + (px / 256.0) * (kp.max.x - kp.min.x)
     local z = kp.max.y - (py / 256.0) * (kp.max.y - kp.min.y)
     return x, kp.y - 0.001, z
 end
 
---- As 12 teclas de um teclado (centro e meia largura/altura no referencial da porta) e o ponto do ecrã verde.
+--- The 12 keys of a keypad (centre and half width/height in door space) and the green screen's point.
 local layouts = {}
 local function layoutOf(kp)
     if layouts[kp] then return layouts[kp] end
@@ -42,7 +42,7 @@ local function world(door, x, y, z)
     return GetOffsetFromEntityInWorldCoords(door, x, y, z)
 end
 
---- O retângulo de uma tecla no ecrã: centro e meias medidas (0..1), ou nil fora do ecrã.
+--- A key's rectangle on screen: centre and half sizes (0..1), or nil when off screen.
 local function screenRect(door, b)
     local c = world(door, b.x, b.y, b.z)
     local e = world(door, b.x + b.hx, b.y, b.z + b.hz)
@@ -88,11 +88,11 @@ function GunRacks.Keypad.IsOpen()
     return running
 end
 
---- Abre o teclado na porta `door`. `title` aparece no ecrã antes do primeiro algarismo ('CODIGO', 'NOVO').
---- `submit(code)` corre ao carregar em # e devolve ok, why: com ok o teclado fecha, senão mostra o erro e limpa.
---- Bloqueia até fechar. Devolve true se o submit aceitou.
+--- Opens the keypad on door `door`. `title` shows on screen before the first digit ('CODE', 'NEW CODE').
+--- `submit(code)` runs on # and returns ok, why: with ok the keypad closes, otherwise it shows the error and clears.
+--- Blocks until closed. Returns true if submit accepted.
 ---@param door integer
----@param kp table o teclado dessa porta (Config.Keypads)
+---@param kp table that door's keypad (Config.Keypads)
 ---@param title string
 ---@param submit fun(code: string): boolean, string|nil
 ---@return boolean
@@ -102,14 +102,14 @@ function GunRacks.Keypad.Run(door, kp, title, submit)
     local buttons = layoutOf(kp).buttons
     local cam = startCam(door, kp)
     Whip.core:BlockControls('norte_gunracks_keypad', { all = true, mode = true })
-    Whip.core:ShowText('[Clique] Teclas  |  [*] Apagar  |  [#] Confirmar  |  [Backspace] Sair',
+    Whip.core:ShowText('[Click] Keys  |  [*] Clear  |  [#] Confirm  |  [Backspace] Leave',
         { position = 'bottom', icon = 'lock' })
 
     local typed = ''
-    local flash = nil          -- { text, r, g, b, until }
-    local pressed = nil        -- { index, until }
+    local flash = nil          -- { text, r, g, b, untilAt }
+    local pressed = nil        -- { index, untilAt }
     local accepted = false
-    Wait(500)                  -- a câmara chega
+    Wait(500)                  -- let the camera arrive
 
     local function press(label)
         PlaySoundFrontend(-1, 'PIN_BUTTON', 'ATM_SOUNDS', true)
@@ -117,7 +117,7 @@ function GunRacks.Keypad.Run(door, kp, title, submit)
             typed = ''
         elseif label == '#' then
             if #typed < Code.Min then
-                flash = { text = ('%d A %d'):format(Code.Min, Code.Max), r = 230, g = 160, b = 40, untilAt = GetGameTimer() + 1200 }
+                flash = { text = ('%d TO %d'):format(Code.Min, Code.Max), r = 230, g = 160, b = 40, untilAt = GetGameTimer() + 1200 }
                 return false
             end
             local ok, why = submit(typed)
@@ -125,8 +125,8 @@ function GunRacks.Keypad.Run(door, kp, title, submit)
                 flash = { text = 'OK', r = 90, g = 230, b = 110, untilAt = GetGameTimer() + 600 }
                 return true
             end
-            flash = { text = 'ERRO', r = 235, g = 60, b = 50, untilAt = GetGameTimer() + 1400 }
-            if why and why ~= 'Código errado' then Whip.core:Notify(why, 'error') end
+            flash = { text = 'ERROR', r = 235, g = 60, b = 50, untilAt = GetGameTimer() + 1400 }
+            if why and why ~= 'Wrong code' then Whip.core:Notify(why, 'error') end
             typed = ''
         elseif #typed < Code.Max then
             typed = typed .. label

@@ -1,16 +1,15 @@
--- norte_gunracks — armas com as peças (cliente)
+-- norte_gunracks — weapons with their components (client)
 --
--- Uma arma vista fora da mão (no armário, no corpo) com o que tem montado: acessórios, carregador e pintura. É um
--- objeto de arma do GTA (CreateWeaponObject), que aceita peças. No GTA V Enhanced, apagar estes objetos algumas vezes
--- rebenta o jogo (citizenfx/rfc #495, o mesmo aviso da bancada do gunny): por isso não se apagam, escondem-se e
--- voltam a ser usados (o monte).
+-- A weapon seen outside the hand (on a rack) with what is mounted on it: attachments, magazine and tint. It is a GTA
+-- weapon object (CreateWeaponObject), which accepts components. On GTA V Enhanced, deleting these objects sometimes
+-- crashes the game (citizenfx/rfc #495), so they are never deleted: they are hidden and reused (the pool).
 --
--- O que se vê de uma arma vem de GunRacks.WeaponLooks (shared/looks.lua): { item, attachments, magazine, tint }.
+-- What a weapon looks like comes from GunRacks.WeaponLooks (shared/looks.lua): { item, attachments, magazine, tint }.
 
 GunRacks.WeaponObject = {}
 local WO = GunRacks.WeaponObject
 
-local pool = {}   -- [hash da arma] = { objetos livres, escondidos }
+local pool = {}   -- [weapon hash] = { free, hidden objects }
 
 local function loadModel(hash)
     if not IsModelInCdimage(hash) or not IsModelValid(hash) then return false end
@@ -28,7 +27,7 @@ local function hashOf(weapon)
     return w and w.hash
 end
 
---- Todas as peças que a arma pode ter (acessórios e carregadores), para a limpar antes de voltar ao monte.
+--- Every component the weapon can have (attachments and magazines), to strip it before it goes back to the pool.
 function WO.AllComponents(weapon)
     local out = {}
     local w = GunRacks.Gunny.Weapons[weapon]
@@ -52,15 +51,15 @@ function WO.GiveComponent(obj, comp)
     if loaded then SetModelAsNoLongerNeeded(model) end
 end
 
---- O modelo do GTA da arma é o prop do gunny (onde se mediram os lugares)? Se não é (a Assault Rifle usa o prop
---- whip_gunprop_assaultrifle), o objeto de arma ficava desviado: usa-se o prop simples, sem peças.
+--- Is the weapon's GTA model the gunny prop the slots were measured on? If not (the Assault Rifle uses the
+--- whip_gunprop_assaultrifle prop), the weapon object would sit off: the plain prop is used instead, without components.
 function WO.SameModel(weapon, prop)
     local w = GunRacks.Gunny.Weapons[weapon]
     if not w or not w.hash or not prop then return false end
     return (GetWeapontypeModel(w.hash) & 0xFFFFFFFF) == (joaat(prop) & 0xFFFFFFFF)
 end
 
---- Um objeto de arma do monte, ou um novo, já visível em `at`. nil se o GTA não o fez.
+--- A weapon object from the pool, or a new one, already visible at `at`. nil if GTA did not make it.
 function WO.Take(weapon, at)
     local hash = hashOf(weapon)
     if not hash then return nil end
@@ -82,7 +81,7 @@ function WO.Take(weapon, at)
     return obj
 end
 
---- De volta ao monte: solta, sem peças e escondida.
+--- Back to the pool: detached, stripped and hidden.
 function WO.Release(obj, weapon)
     if not obj or not DoesEntityExist(obj) then return end
     DetachEntity(obj, false, false)
@@ -97,7 +96,7 @@ function WO.Release(obj, weapon)
     table.insert(pool[hash], obj)
 end
 
---- Veste o objeto como a arma está: o carregador que tem (sem carregador, nenhum), os acessórios montados e a pintura.
+--- Dresses the object as the weapon is: its magazine (none without one), the mounted attachments and the tint.
 ---@param look table { item, attachments?, magazine?, tint? }
 function WO.Dress(obj, look)
     local weapon = look.item
@@ -121,7 +120,7 @@ function WO.Dress(obj, look)
     SetWeaponObjectTintIndex(obj, look.tint or 0)
 end
 
---- Um texto que muda quando o que se vê muda (para saber quando vestir outra vez).
+--- A string that changes when the look changes (to know when to dress again).
 function WO.LookKey(look)
     if type(look) ~= 'table' then return '' end
     local parts = {}
@@ -130,7 +129,7 @@ function WO.LookKey(look)
     return ('%s|%s|%s'):format(tostring(look.magazine), tostring(look.tint), table.concat(parts, ','))
 end
 
--- Ao parar o recurso não há como os guardar: os objetos de arma escondidos também vão.
+-- On resource stop there is no way to keep them: the hidden weapon objects go too.
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     for _, list in pairs(pool) do

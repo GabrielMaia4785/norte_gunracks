@@ -1,7 +1,7 @@
--- norte_gunracks — o que se vê de uma arma (os dois lados)
+-- norte_gunracks — what a weapon looks like (shared)
 --
--- Dos metadados de uma arma do gunny, só o que se vê dela fora da mão: os acessórios montados ({ [encaixe] = item }),
--- o carregador que tem e a pintura. O resto (série, balas) não sai do servidor.
+-- From a gunny weapon's metadata, only what shows outside the hand: the mounted attachments ({ [slot] = item }), the
+-- loaded magazine and the tint. Everything else (serial, rounds) stays on the server.
 
 ---@return table|nil attachments, string|nil magazine, integer|nil tint
 function GunRacks.WeaponLooks(metadata)

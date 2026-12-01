@@ -1,10 +1,11 @@
--- norte_gunracks — armários colocados pelo staff (servidor)
+-- norte_gunracks — racks placed by staff (server)
 --
--- /gunrack [modelo]     pousa um armário (o jogo mostra-o transparente; E pousa)
--- /gunrack remover      tira o armário colocado mais perto (só vazio)
+-- /gunrack [model]     place a rack (the client shows it as a ghost; E places it)
+-- /gunrack remove      remove the nearest placed rack (only when empty)
 --
--- A lista fica num KVP do recurso (JSON) e vai para os jogos em GlobalState.norte_gunracks_placed. Cada jogo cria os
--- props perto dele (client/placement.lua); o resto (guardar, tirar, portas) é igual a um armário de um mapa.
+-- The list lives in a resource KVP (JSON) and reaches clients through GlobalState.norte_gunracks_placed. Each client
+-- creates the props near it (client/placement.lua); everything else (store, take, doors) works as for a rack from a
+-- map.
 
 if not Config.Placement.Enabled then return end
 
@@ -15,7 +16,6 @@ local LIMIT = 20000.0
 local placed = {}     -- [id] = { id, model, x, y, z, h, room }
 local nextId = 1
 
--- Os modelos que se podem pousar: os corpos (as portas não), e o prop_cs_gunrack se estiver ligado.
 local models = {}
 for _, m in ipairs(GunRacks.Models) do models[#models + 1] = m end
 
@@ -73,29 +73,29 @@ Whip.register(function()
         },
     }, function(source, _, model, x, y, z, h, room)
         local ped = GetPlayerPed(source)
-        if #(GetEntityCoords(ped) - vector3(x, y, z)) > P.Reach + 10.0 then return false, 'Estás longe demais' end
-        if count() >= P.MaxPlaced then return false, 'Há armários colocados a mais' end
+        if #(GetEntityCoords(ped) - vector3(x, y, z)) > P.Reach + 10.0 then return false, 'You are too far away' end
+        if count() >= P.MaxPlaced then return false, 'Too many racks placed' end
 
         local p = { id = nextId, model = model, x = round(x, 3), y = round(y, 3), z = round(z, 3), h = round(h, 2),
                     room = room ~= 0 and room or nil }
         local key = GunRacks.RackKey(model, p.x, p.y, p.z)
         for _, other in pairs(placed) do
             if GunRacks.RackKey(other.model, other.x, other.y, other.z) == key then
-                return false, 'Já há um armário igual nesse sítio'
+                return false, 'The same rack is already there'
             end
         end
         nextId = nextId + 1
         placed[p.id] = p
         save()
-        print(('[norte_gunracks] %s colocou %s #%d em %.2f %.2f %.2f'):format(GetPlayerName(source), model, p.id, p.x, p.y, p.z))
+        print(('[norte_gunracks] %s placed %s #%d at %.2f %.2f %.2f'):format(GetPlayerName(source), model, p.id, p.x, p.y, p.z))
         return p.id
     end)
 end)
 
--- /gunrack [modelo] e /gunrack remover
+-- /gunrack [model] and /gunrack remove
 Whip.command('gunrack', { ace = P.Ace }, function(source, args)
     local sub = args[1]
-    if sub == 'remover' or sub == 'remove' then
+    if sub == 'remove' then
         local me = GetEntityCoords(GetPlayerPed(source))
         local best, bestDist = nil, P.RemoveRadius
         for _, p in pairs(placed) do
@@ -103,22 +103,22 @@ Whip.command('gunrack', { ace = P.Ace }, function(source, args)
             if d <= bestDist then best, bestDist = p, d end
         end
         if not best then
-            exports.whip_core:NotifyPlayer(source, 'Não há nenhum armário colocado aqui perto', 'error')
+            exports.whip_core:NotifyPlayer(source, 'There is no placed rack nearby', 'error')
             return
         end
         local ok, why = GunRacks.Server.Forget(GunRacks.RackKey(best.model, best.x, best.y, best.z))
         if not ok then
-            exports.whip_core:NotifyPlayer(source, why or 'Não foi possível tirar o armário', 'error')
+            exports.whip_core:NotifyPlayer(source, why or 'Could not remove the rack', 'error')
             return
         end
         placed[best.id] = nil
         save()
-        exports.whip_core:NotifyPlayer(source, ('Armário #%d tirado'):format(best.id), 'success')
+        exports.whip_core:NotifyPlayer(source, ('Rack #%d removed'):format(best.id), 'success')
         return
     end
 
     if sub and not GunRacks.Type(sub) then
-        exports.whip_core:NotifyPlayer(source, ('Modelo desconhecido: %s'):format(sub), 'error')
+        exports.whip_core:NotifyPlayer(source, ('Unknown model: %s'):format(sub), 'error')
         return
     end
     TriggerClientEvent('norte_gunracks:place:start', source, sub)

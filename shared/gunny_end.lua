@@ -1,10 +1,10 @@
--- norte_gunracks — depois dos ficheiros de itens do whip_gunny (os dois lados)
+-- norte_gunracks — after the whip_gunny item files (shared)
 --
--- GunRacks é o único global do recurso além do Config:
---   GunRacks.Gunny          os dados do whip_gunny: Weapons, Magazines, Attachments, WeaponAttachments
---   GunRacks.Props          os lugares dos 7 props (data/props.lua)
---   GunRacks.GtaRackSlots   os lugares do prop_cs_gunrack (data/prop_cs_gunrack.lua)
---   GunRacks.Types ...      as regras dos lugares (shared/racks.lua)
+-- GunRacks is the resource's only global besides Config:
+--   GunRacks.Gunny          whip_gunny's data: Weapons, Magazines, Attachments, WeaponAttachments
+--   GunRacks.Props          the slots of the 7 props (data/props.lua)
+--   GunRacks.GtaRackSlots   the slots of prop_cs_gunrack (data/prop_cs_gunrack.lua)
+--   GunRacks.Types ...      the slot rules (shared/racks.lua)
 GunRacks = {
     Gunny = Config,
 }

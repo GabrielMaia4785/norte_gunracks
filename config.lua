@@ -1,63 +1,63 @@
--- norte_gunracks — configuração (os dois lados)
+-- norte_gunracks — configuration (shared)
 
 Config = {}
 
--- Metros a que o jogador tem de estar do armário para guardar ou tirar (o servidor confirma). Os racks maiores
--- medem 1,5 m: a distância conta a partir da origem do prop, no centro do fundo.
+-- How close (metres) a player must be to a rack to store or take a weapon (checked by the server). The biggest racks
+-- are 1.5 m wide: distance is measured from the prop origin, at the bottom centre.
 Config.Reach = 2.5
 
--- Metros a que as armas guardadas aparecem desenhadas no armário.
+-- Distance (metres) at which stored weapons are drawn on the racks.
 Config.DrawDistance = 50.0
 
--- O prefixo da chave do contentor do whip_core de cada armário ('<prefixo><chave do armário>'). Mudá-lo num
--- servidor que já tem armas guardadas deixa essas armas nos contentores antigos.
+-- Key prefix of each rack's whip_core container ('<prefix><rack key>'). Changing it on a server that already has
+-- stored weapons leaves those weapons in the old containers.
 Config.ContainerPrefix = 'norte_gunracks:'
 
--- O nome dos contentores no gestor de contentores do /whip, quando o modelo não tem nome próprio.
-Config.ContainerName = 'Armário de armas'
+-- Container name in the /whip container manager, for models without a label of their own.
+Config.ContainerName = 'Gun rack'
 
--- O armário do GTA (prop_cs_gunrack) também guarda armas, com os lugares de data/prop_cs_gunrack.lua.
--- false: só os 7 props deste recurso.
+-- GTA's own gun rack (prop_cs_gunrack) also stores weapons, using the slots in data/prop_cs_gunrack.lua.
+-- false: only the 7 props of this resource.
 Config.UseGtaRack = true
 
--- O nome de cada tipo de lugar (o texto ao escolher o lugar).
+-- Display name of each slot class (shown while choosing a slot).
 Config.ClassNames = {
-    longa = 'Armas longas',
+    long = 'Long guns',
     smg = 'SMG',
-    pistola = 'Pistolas',
+    pistol = 'Pistols',
 }
 
--- As portas (armários e cofres): cada porta é um prop à parte, preso ao corpo na dobradiça e rodado em Z.
+-- Doors (lockers and safes): each door is a separate prop, attached to the body at its hinge and rotated on Z.
 Config.Doors = {
-    AnimMs = 900,              -- quanto demora a abrir ou fechar
-    AutoCloseSeconds = 120,    -- nos cofres: fecham este tempo depois da última mudança
+    AnimMs = 900,              -- how long opening or closing takes
+    AutoCloseSeconds = 120,    -- safes: close this long after the last change
 }
 
--- O código dos cofres (nr_gunsafe e nr_gunsafe_xl). O primeiro a abrir um cofre escolhe o código.
+-- Safe codes (nr_gunsafe and nr_gunsafe_xl). The first player to open a safe chooses its code.
 Config.Code = {
-    Min = 4,                   -- algarismos
+    Min = 4,                   -- digits
     Max = 8,
-    MaxTries = 5,              -- códigos errados seguidos antes de bloquear esse jogador
+    MaxTries = 5,              -- wrong codes in a row before that player is locked out
     LockoutSeconds = 60,
 }
 
--- Colocar armários no mundo com /gunrack (staff). Ficam guardados no servidor e aparecem a todos.
--- Os armários também funcionam se vierem de um mapa (.ymap) ou de outro recurso: basta o prop estar no mundo.
+-- Placing racks in the world with /gunrack (staff). They are saved on the server and shown to everyone.
+-- Racks also work when they come from a map (.ymap) or another resource: the prop only has to be in the world.
 Config.Placement = {
     Enabled = true,
     Ace = 'norte_gunracks.place',  -- add_ace group.admin norte_gunracks.place allow
-    SpawnDistance = 80.0,          -- metros a que o prop aparece a cada jogador
+    SpawnDistance = 80.0,          -- distance (metres) at which placed props are created for each player
     MaxPlaced = 300,
-    Reach = 8.0,                   -- metros à frente da câmara onde se pousa
-    TurnStep = 15.0,               -- graus por clique da roda do rato (Shift: TurnFine)
+    Reach = 8.0,                   -- how far in front of the camera a prop can be placed (metres)
+    TurnStep = 15.0,               -- degrees per mouse wheel click (hold Shift: TurnFine)
     TurnFine = 1.0,
-    LiftStep = 0.01,               -- metros por PageUp / PageDown
-    RemoveRadius = 3.0,            -- /gunrack remover tira o armário colocado mais perto, até esta distância
+    LiftStep = 0.01,               -- metres per PageUp / PageDown
+    RemoveRadius = 3.0,            -- /gunrack remove takes the nearest placed rack within this distance
 }
 
--- O teclado de cada cofre, no referencial da porta `door` (o número em doors de data/props.lua): o retângulo da
--- textura nr_gr_keypad (min/max em x e z, o plano em y), de onde a câmara olha para ele, e o tamanho dos algarismos
--- no ecrã verde. Medido nos modelos: só muda se o modelo mudar.
+-- The keypad of each safe, in the space of door `door` (its index in doors in data/props.lua): the rectangle of the
+-- nr_gr_keypad texture (min/max on x and z, plane at y), where the camera looks at it from, and the size of the digits
+-- on the green screen. Measured on the models: only change it if the model changes.
 Config.Keypads = {
     nr_gunsafe = {
         door = 1,
@@ -71,9 +71,9 @@ Config.Keypads = {
     },
 }
 
--- Onde fica o ponto de interação de cada armário, no referencial do prop (x de lado, y para a frente, z para cima) e
--- a direção para onde o ponto olha (w, graus). Os props têm a frente em -Y, por isso o ponto fica em y negativo e
--- olha a 180. Sem linha (o prop_cs_gunrack), o whip_core põe-no 0,4 m à frente, virado para o jogador.
+-- Where each rack's interaction point sits, in prop space (x sideways, y forward, z up), and the direction it faces
+-- (w, degrees). The props face -Y, so the point has a negative y and faces 180. Without a line (prop_cs_gunrack),
+-- whip_core places it 0.4 m in front, facing the player.
 Config.PromptOffsets = {
     nr_gunrack_wall_a = vector4(-0.033, -0.010, 0.483, 180.0),
     nr_gunrack_wall_b = vector4(-0.010, -0.210, 0.076, 180.0),
@@ -84,6 +84,6 @@ Config.PromptOffsets = {
     nr_gunsafe_xl = vector4(0.10, -0.46, 0.85, 180.0),
 }
 
--- Metros que duas armas vizinhas se podem sobrepor ao longo da fila (span em data/props.lua). As pontas das armas
--- (carregador, mira) ficam a profundidades diferentes, por isso um pouco de sobreposição não se vê.
+-- How much (metres) two neighbouring weapons may overlap along their row (span in data/props.lua). Weapon ends
+-- (magazine, sight) sit at different depths, so a little overlap does not show.
 Config.SpanTolerance = 0.025

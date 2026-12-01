@@ -4,8 +4,8 @@ lua54 'yes'
 
 name 'norte_gunracks'
 author 'Norte Roleplay'
-description 'Armários, racks e cofres de armas para WHIP + whip_gunny: as armas guardadas ficam à vista, com acessórios'
-version '1.0.0'
+description 'Gun racks, lockers and safes for WHIP + whip_gunny: stored weapons stay on display, with their attachments'
+version '1.1.0'
 repository 'https://github.com/GabrielMaia4785/norte_gunracks'
 
 dependencies {
@@ -14,15 +14,16 @@ dependencies {
 }
 whip_requires '1.0'
 
--- Os modelos: 7 armários (com as portas à parte) e a textura comum. O .ytyp tem de ser pedido para o jogo os conhecer.
--- ATENÇÃO: reiniciar este recurso descarrega os modelos. Com armários à vista de jogadores, o jogo deles pode
--- rebentar. Reinicia-o com os jogadores longe dos armários, ou com o servidor vazio.
+-- The models: 7 racks (doors are separate props) and their shared texture dictionary. The .ytyp must be requested
+-- for the game to know them.
+-- WARNING: restarting this resource unloads the models. Players who can see a rack at that moment may crash.
+-- Restart it with players away from the racks, or with the server empty.
 data_file 'DLC_ITYP_REQUEST' 'stream/nr_gunracks.ytyp'
 
 shared_scripts {
     '@whip_core/lib/satellite.lua',
 
-    -- As armas do whip_gunny (nomes, modelos, peças) em GunRacks.Gunny
+    -- whip_gunny's weapons (names, models, components) in GunRacks.Gunny
     'shared/gunny_begin.lua',
     '@whip_gunny/items/calibers.lua',
     '@whip_gunny/items/weapons.lua',
@@ -31,8 +32,8 @@ shared_scripts {
     'shared/gunny_end.lua',
 
     'config.lua',
-    'data/prop_cs_gunrack.lua',   -- os lugares do armário do GTA
-    'data/props.lua',             -- os lugares dos 7 props (gerado)
+    'data/prop_cs_gunrack.lua',   -- slots of GTA's gun rack
+    'data/props.lua',             -- slots of the 7 props (generated)
     'shared/looks.lua',
     'shared/racks.lua',
 }
